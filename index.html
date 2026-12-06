@@ -495,10 +495,6 @@ function renderImpost(){
    <button class="pri" type="submit">Salva</button></form>
    <h2 style="margin-top:22px">Collegamento al foglio Google</h2>
    <p class="note" style="margin-top:0">Dati e notifiche sono nel tuo foglio Google, tramite il tuo script.</p><div class="acts" style="justify-content:flex-start"><button type="button" id="shx">Cambia collegamento al foglio</button></div>
-   <h2 style="margin-top:22px">Cifratura dei dati nel foglio</h2>
-   ${PASS?`<p class="note" style="margin-top:0">🔒 <b>Attiva.</b> Nel foglio i tuoi dati sono testo illeggibile: si aprono solo con la parola di cifratura, che resta su questo dispositivo. Non dimenticarla: senza, i dati del foglio non si recuperano (tieni comunque un backup).</p><div class="acts" style="justify-content:flex-start"><button type="button" id="encoff">Disattiva cifratura</button></div>`
-   :`<p class="note" style="margin-top:0">Spenta: nel foglio i dati sono leggibili da chi apre il foglio. Scegli una parola di cifratura (almeno 8 caratteri, diversa dalla parola segreta dello script): non viene mai inviata, resta solo sui tuoi dispositivi.</p>
-   <form id="encf" class="form" style="grid-template-columns:1fr"><div><label for="encp">Parola di cifratura</label><input id="encp" type="password" autocomplete="new-password"></div><div><label for="encq">Ripetila</label><input id="encq" type="password" autocomplete="new-password"></div><button class="pri" type="submit">Attiva cifratura</button></form>`}<p class="note" id="encm"></p>
    <h2 style="margin-top:22px">Abbinamento notifiche</h2>
    <label class="chk"><input type="checkbox" id="sauto"${cfg.autoAbbina?' checked':''}> Registra in automatico i pagamenti di esercenti già noti (senza chiedere)</label>
    <p class="note">Spento: ogni pagamento resta da confermare con la categoria proposta. Gli esercenti nuovi e i possibili doppioni chiedono sempre conferma.</p></div>
@@ -511,10 +507,7 @@ function renderImpost(){
     if($('scp').checked&&b>cfg.meseFinale){let m=addM(cfg.meseFinale,1);while(m<=b){const src=addM(m,-12);items().filter(i=>i.m===src&&i.p).forEach(i=>{const y=m.slice(0,4);(years[y]??=[]).push({...i,id:uid(),m})});m=addM(m,1)}
       new Set(Object.keys(years)).forEach(y=>{if(y>cfg.meseFinale.slice(0,4)||y===b.slice(0,4))saveYear(y)})}
     Object.assign(cfg,{saldoIniziale:s,meseIniziale:a,meseFinale:b,saldoData:$('sdt').value||cfg.saldoData});saveCfg();toast('Impostazioni salvate');render()};
-  $('shx').onclick=()=>{if(!confirm('Scollegare questo dispositivo dal foglio? I dati restano nel foglio.'))return;localStorage.removeItem(LS.url);localStorage.removeItem(LS.key);localStorage.removeItem(LS.cache);localStorage.removeItem(LS.pass);location.reload()};
-  if($('encf'))$('encf').onsubmit=async e=>{e.preventDefault();const a=$('encp').value,b=$('encq').value;if(a.length<8){$('encm').textContent='Almeno 8 caratteri.';return}if(a!==b){$('encm').textContent='Le due parole non coincidono.';return}if(a===SKEY){$('encm').textContent='Usa una parola diversa dalla parola segreta dello script.';return}
-    $('encm').textContent='Cifro i dati e li salvo nel foglio…';try{PASS=a;localStorage.setItem(LS.pass,a);await reputAll();toast('Cifratura attiva');render()}catch(err){$('encm').textContent='Salvataggio non riuscito: riprova quando sei connesso. ('+(err.message||err)+')'}};
-  if($('encoff'))$('encoff').onclick=async()=>{if(!confirm('Disattivare la cifratura? Nel foglio i dati torneranno leggibili.'))return;const old=PASS;PASS='';try{await reputAll();localStorage.removeItem(LS.pass);toast('Cifratura disattivata');render()}catch(err){PASS=old;$('encm').textContent='Non riuscito: riprova quando sei connesso.'}};
+  $('shx').onclick=()=>{if(!confirm('Scollegare questo dispositivo dal foglio? I dati restano nel foglio.'))return;localStorage.removeItem(LS.url);localStorage.removeItem(LS.key);localStorage.removeItem(LS.cache);location.reload()};
   $('sauto').onchange=e=>{cfg.autoAbbina=e.target.checked;saveCfg();render()};
   $('rf').onsubmit=e=>{e.preventDefault();const k=$('rk').value.trim().toLowerCase();if(!k)return;cfg.regole=rules().filter(r=>r[0]!==k);cfg.regole.unshift([k,$('rc').value]);saveCfg();render()};
   $('v-impostazioni').querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{cfg.regole.splice(+b.dataset.rd,1);saveCfg();render()});
@@ -586,28 +579,12 @@ function render(){if(!cfg)return;const R=compute();renderTop(R);$('qn').hidden=!
   if(view==='mese')renderMese(R);else if(view==='registro')renderRegistro(R);else if(view==='anni')renderAnni(R);else if(view==='analisi')renderAnalisi(R);else if(view==='notifiche')renderNotifiche();else if(view==='cestino')renderCestino();else if(view==='impostazioni')renderImpost()}
 
 /* ---------- archivio: il tuo foglio Google tramite il tuo Apps Script ---------- */
-const LS={url:'bil-url',key:'bil-key',cache:'bil-cache',pass:'bil-pass'};
-let SURL=localStorage.getItem(LS.url)||'',SKEY=localStorage.getItem(LS.key)||'',PASS=localStorage.getItem(LS.pass)||'',docs={},notifRows=[],pending=0;
-/* cifratura lato dispositivo: AES-GCM 256, chiave da PBKDF2-SHA256 (310.000 giri) sulla parola di cifratura; il foglio vede solo {enc,s,iv,ct} */
-const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),ub64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
-const KC={};let ESALT=null;
-async function dkey(salt){const id=PASS+'|'+salt;if(KC[id])return KC[id];const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(PASS),'PBKDF2',false,['deriveKey']);
-  return KC[id]=await crypto.subtle.deriveKey({name:'PBKDF2',salt:ub64(salt),iterations:310000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
-async function enc(data){if(!ESALT)ESALT=b64(crypto.getRandomValues(new Uint8Array(16)));const iv=crypto.getRandomValues(new Uint8Array(12));
-  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await dkey(ESALT),new TextEncoder().encode(JSON.stringify(data)));return{enc:'v1',s:ESALT,iv:b64(iv),ct:b64(ct)}}
-async function dec(o){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(o.iv)},await dkey(o.s),ub64(o.ct));ESALT=ESALT||o.s;return JSON.parse(new TextDecoder().decode(pt))}
-const isEnc=o=>o&&o.enc==='v1'&&o.ct;
-async function decAll(d){const out={};for(const k in d){if(!isEnc(d[k])){out[k]=d[k];continue}if(!PASS)throw new Error('serve-parola');try{out[k]=await dec(d[k])}catch{throw new Error('parola-errata')}}return out}
+const LS={url:'bil-url',key:'bil-key',cache:'bil-cache'};
+let SURL=localStorage.getItem(LS.url)||'',SKEY=localStorage.getItem(LS.key)||'',docs={},notifRows=[],pending=0;
 async function apiGet(){const r=await fetch(SURL+'?op=load&k='+encodeURIComponent(SKEY),{cache:'no-store'});const j=await r.json();if(!j.ok)throw new Error(j.err||'errore');return j}
-async function send(path,data){const r=await fetch(SURL,{method:'POST',body:JSON.stringify({k:SKEY,op:'set',path,data:PASS?await enc(data):data})});const j=await r.json();if(!j.ok)throw new Error(j.err||'salvataggio rifiutato')}
 async function put(path,data){docs[path]=data;saveCache();pending++;
-  try{await send(path,data)}
+  try{const r=await fetch(SURL,{method:'POST',body:JSON.stringify({k:SKEY,op:'set',path,data})});const j=await r.json();if(!j.ok)throw new Error(j.err||'salvataggio rifiutato')}
   finally{pending--}}
-async function reputAll(){pending++;try{for(const k of Object.keys(docs))await send(k,docs[k])}finally{pending--}}
-function askPass(wrong){$('home').hidden=true;$('status').innerHTML=`<div class="card" style="max-width:560px"><h2>🔒 Dati cifrati</h2>
-  <p class="note">I dati nel foglio sono cifrati. Inserisci la parola di cifratura: resta solo su questo dispositivo.</p>
-  <form id="pf" class="form" style="grid-template-columns:1fr"><div><label for="pp">Parola di cifratura</label><input id="pp" type="password" autocomplete="current-password"></div><button class="pri" type="submit">Apri</button></form><p class="note">${wrong?'Parola sbagliata, riprova.':''}</p></div>`;
-  $('pf').onsubmit=e=>{e.preventDefault();const v=$('pp').value;if(!v)return;PASS=v;localStorage.setItem(LS.pass,v);location.reload()}}
 function saveCache(){try{localStorage.setItem(LS.cache,JSON.stringify({docs,notifRows}))}catch{}}
 function applyDocs(){const c=docs['config/main'];cfg=c?{regole:DEF_RULES,saldiReali:{},...JSON.parse(JSON.stringify(c))}:null;
   const y={};for(const k in docs)if(k.startsWith('anni/'))y[k.slice(5)]=JSON.parse(JSON.stringify(docs[k].items||[]));years=y;
@@ -615,7 +592,7 @@ function applyDocs(){const c=docs['config/main'];cfg=c?{regole:DEF_RULES,saldiRe
 function boot(){if(!cfg){showEmpty();return}if(!loaded){loaded=true;$('status').innerHTML='';route();setTimeout(autoFissi,300)}else if(!$('dlg').open)render()}
 let refreshing=false;
 async function refresh(force){if(refreshing||pending>0||(!force&&$('dlg').open))return;refreshing=true;
-  try{const j=await apiGet();if(pending>0)return;let d;try{d=await decAll(j.dati||{})}catch(e){if(e.message==='serve-parola'||e.message==='parola-errata'){if(e.message==='parola-errata'){PASS='';localStorage.removeItem(LS.pass)}if(!loaded)askPass(e.message==='parola-errata');else{localStorage.removeItem(LS.cache);location.reload()}return}throw e}if(pending>0)return;docs=d;notifRows=j.notifiche||[];saveCache();applyDocs();boot();if(!force)syncSheet(false);if(!loaded&&!cfg)return}
+  try{const j=await apiGet();if(pending>0)return;docs=j.dati||{};notifRows=j.notifiche||[];saveCache();applyDocs();boot();if(!force)syncSheet(false);if(!loaded&&!cfg)return}
   catch(e){if(!loaded)$('status').innerHTML='<p class="msg">Non riesco a raggiungere il foglio Google ('+esc(e.message||e)+'). Controlla la connessione; se il problema resta, in Impostazioni puoi cambiare collegamento.</p>'}
   finally{refreshing=false}}
 function showSetup(msg){$('home').hidden=true;$('status').innerHTML=`<div class="card" style="max-width:560px"><h2>Collega il tuo foglio Google</h2>
