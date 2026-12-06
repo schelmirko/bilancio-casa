@@ -251,7 +251,7 @@ function renderTop(R){
   $('glance').innerHTML=`<div class="card"><h3>Saldo attuale del conto · oggi</h3><div class="big ${sa<0?'neg':''}">${eurS(sa)}</div>
     <p class="note" style="margin:4px 0 12px">Saldo del ${esc((cfg.saldoData||'').split('-').reverse().join('/'))} più i movimenti reali registrati fino a oggi: dovrebbe coincidere con l'app della carta.</p>
     <h3>${mLab(c.m)} · saldo previsto a fine mese</h3><div class="big ${c.fin<0?'neg':''}" style="font-size:clamp(28px,4vw,38px)">${eurS(c.fin)}</div>
-    <p class="note" style="margin:8px 0 10px">Devono ancora entrare <b class="pos">${eur0(inN)}</b> e uscire <b class="neg">${eur0(outN)}</b>.</p>
+    <p class="note" style="margin:8px 0 10px">Devono ancora entrare <b class="pos">${eurS0(inN)}</b> e uscire <b class="neg">${eurS0(outN)}</b>.</p>
     <details><summary style="cursor:pointer;min-height:32px">Pagamenti fissi ancora da fare (${pend.length})</summary>${pend.length?`<ul class="up">${pend.map(i=>`<li><span>${esc(dd(i))}</span><span>${esc(i.d||CN[i.c])}</span><span class="num ${INC.has(i.c)?'pos':''}">${INC.has(i.c)?'+':'−'}${eur(i.a)}</span></li>`).join('')}</ul>`:'<p class="note">Tutto pagato e confermato.</p>'}</details>
     <p style="margin:10px 0 0"><a href="#notifiche">Notifiche da confermare${queue.length?' <span class="badge">'+queue.length+'</span>':''}</a></p></div>${budHtml}`;
   $('glance').querySelectorAll('[data-qa]').forEach(b=>b.onclick=()=>quickAdd(b.dataset.qa));
