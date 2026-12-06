@@ -162,6 +162,8 @@ tr.cur td{background:rgb(255 209 0/.08)}
 .toast{background:linear-gradient(180deg,#14204a,#080c1c);color:#f2e3b8;border:2px solid #c99a2e}
 a{color:#ffd100}
 .foot{color:#8a7a55;font-family:Cinzel,Georgia,serif;letter-spacing:.04em}
+.pjr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.8fr);gap:8px;align-items:end;padding:8px 0;border-bottom:1px solid rgb(201 154 46/.22)}.pjn{font-weight:600;align-self:center}.pjn small{display:block;color:var(--mut);font-weight:400;font-size:12px}.pjr label{font-size:12px}
+@media(max-width:600px){.pjr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pjn{grid-column:1/-1}}
 [hidden]{display:none!important}
 .foot{text-align:center;color:var(--mut);font-size:13px;padding:18px 12px calc(18px + env(safe-area-inset-bottom))}
 @media(prefers-reduced-motion:no-preference){.bar{transition:width .3s}}
@@ -532,13 +534,13 @@ function pjRates(a,b){const T={};for(const it of items()){if(it.pj||it.uso)conti
   const g={},note={};for(const c in T){const t0=T[c][a]||0,t1=T[c][b]||0;let r=0;
     if(t0>0&&t1>0){r=Math.pow(t1/t0,1/(b-a))-1;if(r>.15){note[c]='crescita molto alta ('+(r*100).toFixed(1).replace('.',',')+'%), limitata al 15%';r=.15}else if(r<-.15){note[c]='calo molto forte, limitato al −15%';r=-.15}}
     else note[c]=t1>0?'presente solo negli ultimi anni: importi costanti':'assente nel '+b;g[c]=r}
-  const base=items().filter(it=>!it.pj&&!it.uso&&it.p&&it.m.slice(0,4)===String(b));return{g,note,base}}
+  const base=items().filter(it=>!it.pj&&!it.uso&&it.p&&it.m.slice(0,4)===String(b));const bt={};for(const it of base)bt[it.c]=(bt[it.c]||0)+it.a;return{g,note,base,bt}}
 function pjClear(resetEnd){const touched=new Set();for(const y in years){const n=years[y].length;years[y]=years[y].filter(i=>!i.pj);if(years[y].length!==n)touched.add(y)}
   if(resetEnd&&cfg.pj){cfg.meseFinale=cfg.pj.prevEnd;delete cfg.pj;saveCfg()}touched.forEach(y=>saveYear(y));return touched}
 function pjApply(a,b,y,R){const prevEnd=cfg.pj?cfg.pj.prevEnd:cfg.meseFinale;const touched=pjClear(false);
   const own=new Set(items().map(i=>i.m+'|'+i.c));let n=0;
   for(let Y=b+1;Y<=y;Y++){const k=Y-b;for(const it of R.base){const mm=it.m.slice(4),m=Y+mm;if(own.has(m+'|'+it.c))continue;
-      const amt=Math.round(it.a*Math.pow(1+(R.g[it.c]||0),k)*100)/100;let g=it.g?Y+it.g.slice(4):undefined;if(g&&g.endsWith('-02-29')&&!(Y%4===0&&(Y%100!==0||Y%400===0)))g=Y+'-02-28';
+      const sf=R.sc?.[it.c]??1;if(!(sf>0))continue;const amt=Math.round(it.a*sf*Math.pow(1+(R.g[it.c]||0),k)*100)/100;let g=it.g?Y+it.g.slice(4):undefined;if(g&&g.endsWith('-02-29')&&!(Y%4===0&&(Y%100!==0||Y%400===0)))g=Y+'-02-28';
       const o={id:uid(),m,c:it.c,a:amt,d:it.d,p:1,pj:1};if(g)o.g=g;(years[String(Y)]??=[]).push(o);touched.add(String(Y));n++}}
   cfg.pj={a,b,y,prevEnd};if(cfg.meseFinale<y+'-12')cfg.meseFinale=y+'-12';saveCfg();[...touched].sort().forEach(Y=>saveYear(Y));return n}
 
@@ -572,9 +574,14 @@ function renderImpost(){
   $('pjf').onsubmit=e=>{e.preventDefault();const a=+$('pja').value,b=+$('pjb').value,y=+$('pjy').value;
     if(!(a>=2000&&b>a&&y>b&&y<=2100)){$('pjo').innerHTML='<p class="note">Controlla gli anni: servono almeno due anni base e un anno finale successivo.</p>';return}
     const R=pjRates(a,b);if(!R.base.length){$('pjo').innerHTML='<p class="note">Nell\'anno '+b+' non ci sono voci da proiettare.</p>';return}
-    $('pjo').innerHTML=`<ul class="list">${CATS.filter(c=>R.g[c[0]]!=null).map(c=>`<li><span class="d">${esc(c[1])}<small>${R.note[c[0]]||''}</small></span><span></span><span class="num">${R.g[c[0]]>=0?'+':''}${(R.g[c[0]]*100).toLocaleString('it-IT',{maximumFractionDigits:1})}% l'anno</span></li>`).join('')}</ul>
-      <p class="note">Le voci del ${b} (${R.base.length}) verranno copiate come previsioni dal ${b+1} al ${y}, aumentate o ridotte ogni anno di questa percentuale.${cfg.pj?' La proiezione precedente verrà sostituita.':''}</p><button type="button" class="pri" id="pjgo">Applica fino al ${y}</button>`;
-    $('pjgo').onclick=async()=>{$('pjgo').disabled=true;const n=pjApply(a,b,y,R);toast('Proiezione creata: '+n+' previsioni fino al '+y);render()}};
+    const cs=CATS.filter(c=>R.bt[c[0]]>0);const fx=v=>String(Math.round(v*100)/100).replace('.',',');
+    $('pjo').innerHTML=`<p class="note">Per ogni categoria trovi il totale ${b} e la crescita annua calcolata: lascia così oppure modifica. Totale 0 = la categoria non viene proiettata.</p>
+      <div class="pjt">${cs.map(c=>`<div class="pjr"><div class="pjn">${esc(c[1])}${R.note[c[0]]?`<small>${esc(R.note[c[0]])}</small>`:''}</div>
+      <div><label for="pjv-${c[0]}">Totale ${b} €</label><input id="pjv-${c[0]}" inputmode="decimal" value="${fx(R.bt[c[0]])}" data-orig="${fx(R.bt[c[0]])}"></div>
+      <div><label for="pjg-${c[0]}">Crescita % l'anno</label><input id="pjg-${c[0]}" inputmode="decimal" value="${String(Math.round(R.g[c[0]]*10000)/100).replace('.',',')}" data-orig="${String(Math.round(R.g[c[0]]*10000)/100).replace('.',',')}"></div></div>`).join('')}</div>
+      <p class="note">Le voci del ${b} verranno copiate come previsioni dal ${b+1} al ${y}, riproporzionate al totale indicato e poi aumentate o ridotte ogni anno della percentuale.${cfg.pj?' La proiezione precedente verrà sostituita.':''}</p><p class="note" id="pjerr"></p><button type="button" class="pri" id="pjgo">Applica fino al ${y}</button>`;
+    $('pjgo').onclick=async()=>{const sc={},bad=[];for(const c of cs){const k=c[0],v=num($('pjv-'+k).value),g=num($('pjg-'+k).value);if(isNaN(v)||v<0||isNaN(g)||g<=-100){bad.push(c[1]);continue}sc[k]=v/R.bt[k];R.g[k]=g/100}
+      if(bad.length){$('pjerr').textContent='Controlla i valori di: '+bad.join(', ');return}R.sc=sc;$('pjgo').disabled=true;const n=pjApply(a,b,y,R);toast('Proiezione creata: '+n+' previsioni fino al '+y);render()}};
   if($('pjx'))$('pjx').onclick=()=>{if(!confirm('Togliere tutte le previsioni create dalla proiezione?'))return;pjClear(true);toast('Proiezione tolta');render()};
   $('sauto').onchange=e=>{cfg.autoAbbina=e.target.checked;saveCfg();render()};
   $('rf').onsubmit=e=>{e.preventDefault();const k=$('rk').value.trim().toLowerCase();if(!k)return;cfg.regole=rules().filter(r=>r[0]!==k);cfg.regole.unshift([k,$('rc').value]);saveCfg();render()};
