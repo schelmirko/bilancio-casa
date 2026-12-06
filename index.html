@@ -487,17 +487,12 @@ async function syncSheet(manual){if(syncing||!cfg)return;syncing=true;const set=
   finally{syncing=false}}
 function renderNotifiche(){
   const auto=cfg.autoAbbina;
-  $('v-notifiche').innerHTML=`<div class="grid2"><div class="card"><h2>Incolla le notifiche di pagamento</h2>
-   <p class="note">Copia una o più notifiche della carta dal telefono e incollale qui (una per riga o separate da una riga vuota). L'app legge importo, data ed esercente e propone la categoria.</p>
-   <form id="pf"><label for="pt">Testo delle notifiche</label><textarea id="pt" placeholder="Pagamento di 23,45 € presso SUPERMERCATO il 03/12/2026"></textarea>
-   <div class="acts" style="margin-top:10px"><button class="pri" type="submit">Leggi notifiche</button></div></form>
-   <p class="note">Modalità attuale: <b>${auto?'abbinamento automatico quando l\'esercente è già noto':'conferma sempre ogni abbinamento'}</b>. Si cambia in Impostazioni.</p></div>
-   <div class="card" style="margin-top:20px"><h2>Dal telefono, in automatico</h2>
+  $('v-notifiche').innerHTML=`<div class="grid2"><div class="card"><h2>Da confermare <span class="note">(${queue.length})</span></h2>
+   ${queue.length?queue.map(qCard).join('')+`<div class="acts"><button type="button" id="qall" class="pri">Conferma tutti quelli con categoria</button></div>`:'<p class="note">Niente in attesa.</p>'}</div>
+   <div class="card"><h2>Dal telefono, in automatico</h2>
    <p class="note">Le notifiche Mooney salvate da MacroDroid nel tuo foglio Google vengono lette quando apri l\'app e ogni minuto mentre è aperta.</p>
-   <p class="note" id="syncmsg">${esc(syncMsg)}</p><button type="button" id="syncb">Controlla adesso</button></div>
-   <div class="card"><h2>Da confermare <span class="note">(${queue.length})</span></h2>
-   ${queue.length?queue.map(qCard).join('')+`<div class="acts"><button type="button" id="qall" class="pri">Conferma tutti quelli con categoria</button></div>`:'<p class="note">Niente in attesa.</p>'}</div></div>`;
-  $('pf').onsubmit=e=>{e.preventDefault();const ps=parseText($('pt').value);if(!ps.length){toast('Non ho trovato importi nel testo incollato');return}ingest(ps);render()};
+   <p class="note">Modalità attuale: <b>${auto?'abbinamento automatico quando l\'esercente è già noto':'conferma sempre ogni abbinamento'}</b>. Si cambia in Impostazioni.</p>
+   <p class="note" id="syncmsg">${esc(syncMsg)}</p><button type="button" id="syncb">Controlla adesso</button></div></div>`;
   $('syncb').onclick=()=>syncSheet(true);
   $('qall')&&($('qall').onclick=()=>{const ok=queue.filter(q=>q.c);ok.forEach(q=>confirmQ(q.id,true));saveQueue();render()});
   $('v-notifiche').querySelectorAll('.q').forEach(el=>{const id=el.dataset.q;
