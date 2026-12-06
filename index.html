@@ -230,7 +230,7 @@ function compute(){
   for(const m of months()){
     const cats={};let ent=0,usc=0,unconf=0;
     for(const [c] of CATS){const x=by[m]?.[c];if(!x){cats[c]={v:0,a:0,p:0};continue}
-      let v,u;if(c==='contanti'){const cu=x.u+(by[m].spesa?.cs||0)+(by[m].extra?.cs||0);v=m<CUR?x.a:x.a+Math.max(0,x.p-cu-x.a);u=false}else if(BUD.has(c)){v=x.a>0?(m<CUR?x.a:Math.max(x.a,x.p)):x.p;u=m<CUR&&!(x.a>0)&&x.p>0}else{v=x.a+x.p;u=m<CUR&&x.p>0}if(u)unconf++;
+      let v,u;if(c==='contanti'){const cu=x.u+Object.values(by[m]).reduce((t,o)=>t+(o.cs||0),0);v=m<CUR?x.a:x.a+Math.max(0,x.p-cu-x.a);u=false}else if(BUD.has(c)){v=x.a>0?(m<CUR?x.a:Math.max(x.a,x.p)):x.p;u=m<CUR&&!(x.a>0)&&x.p>0}else{v=x.a+x.p;u=m<CUR&&x.p>0}if(u)unconf++;
       cats[c]={v,a:x.a,p:x.p,u};INC.has(c)?ent+=v:usc+=Math.max(0,v-x.x-x.cs)}/* cs: pagato coi contanti da versare, non esce dal conto */
     const F=cats.ferie;if(F.p>0&&m>=CUR){/* ferie: integra spesa ed extra, lo sforamento di queste scala dal budget ferie */
       const ov=Math.max(0,cats.spesa.a-cats.spesa.p)+Math.max(0,cats.extra.a-cats.extra.p),nv=Math.max(F.a,F.p-ov);usc+=nv-F.v;F.v=nv;F.ov=ov}
@@ -285,7 +285,7 @@ function renderTop(R){
   const cashCard=()=>{if(!cashMonth(c.m))return'';const {P,U,D,left,its}=cashState(c.m);
     const rec=its.filter(i=>!i.p).sort((a,b)=>(b.g||'').localeCompare(a.g||''));
     return `<div class="card"><div class="bud"><div><a href="#mese" data-allm="contanti" style="font-size:20px;color:inherit">Contanti da versare ›</a><span class="num" style="font-size:20px">${left>0?'da versare '+eur0(left):'tutto sistemato'}</span></div>
-     <div class="meter"><i style="width:${P?Math.min(100,(U+D)/P*100).toFixed(0):0}%"></i></div><div class="note">su ${eur(P)}: usati per spesa ed extra <b>${eur(U)}</b>${D?' · versati <b>'+eur(D)+'</b>':''} · <button type="button" class="sm" data-cash="obj" style="min-height:30px;padding:2px 8px">Cambia importo</button></div></div>
+     <div class="meter"><i style="width:${P?Math.min(100,(U+D)/P*100).toFixed(0):0}%"></i></div><div class="note">su ${eur(P)}: spese in contanti <b>${eur(U)}</b>${D?' · versati <b>'+eur(D)+'</b>':''} · <button type="button" class="sm" data-cash="obj" style="min-height:30px;padding:2px 8px">Cambia importo</button></div></div>
      <div class="acts" style="justify-content:stretch;margin-bottom:8px"><button type="button" class="pri" data-cash="vers" style="flex:1"${left>0?'':' disabled'}>Ho versato</button></div>
      ${rec.length?`<ul class="up">${rec.slice(0,4).map(i=>`<li data-ed="${esc(i.id)}" style="cursor:pointer"><span>${esc(i.g?dd(i):'')}</span><span>${esc(i.d||(i.uso?'Spesa in contanti':'Versamento'))}${i.cash?' <small class="note">('+esc(CN[i.c])+')</small>':''}</span><span class="num">${i.uso||i.cash?'':'+'}${eur(i.a)}</span></li>`).join('')}</ul>${rec.length>4?`<button type="button" class="sm" data-allm="contanti" style="margin-top:6px">Vedi tutti (${rec.length}) nel Mese ›</button>`:''}`:'<p class="note">Nessun movimento ancora.</p>'}</div>`};
   const opt=k=>c.cats[k].p>0||c.cats[k].a>0?bud(k):'';const budHtml=bud('spesa')+bud('extra')+opt('regali')+cashCard()+opt('ferie');
@@ -332,7 +332,7 @@ function renderMese(R){
   const inF=i=>!mFilt||(mFilt==='contanti'?(i.c==='contanti'||i.cash||i.uso):i.c===mFilt);const fits=its.filter(inF);
   const pres=CATS.filter(c=>its.some(i=>i.c===c[0]));
   const maxv=Math.max(1,...Object.values(r.cats).map(c=>c.v));
-  const line=c=>{const x=r.cats[c];if(!x.v&&!x.p)return'';const state=x.u?'<span class="flag">● da confermare</span>':!BUD.has(c)?(x.a>0&&x.p>0?'<span class="note">di cui '+eur(x.p)+' ancora previsti</span>':x.a>0?'':'<span class="note">previsto</span>'):(x.a>0?(x.p>x.a&&sel>=CUR?'<span class="note">reale '+eur(x.a)+' su '+eur(x.p)+' previsti</span>':''):'<span class="note">previsto</span>');
+  const line=c=>{const x=r.cats[c];if(!x.v&&!x.p)return'';const cst=c==='contanti'&&x.p>0?cashState(sel):null;const state=cst?'<span class="note">'+eur(cst.P)+' − spese in contanti '+eur(cst.U)+(cst.D?' · versati '+eur(cst.D):'')+(sel>=CUR?' · da versare '+eur(cst.left):'')+'</span>':x.u?'<span class="flag">● da confermare</span>':!BUD.has(c)?(x.a>0&&x.p>0?'<span class="note">di cui '+eur(x.p)+' ancora previsti</span>':x.a>0?'':'<span class="note">previsto</span>'):(x.a>0?(x.p>x.a&&sel>=CUR?'<span class="note">reale '+eur(x.a)+' su '+eur(x.p)+' previsti</span>':''):'<span class="note">previsto</span>');
     return `<div class="row"><span>${CN[c]}</span><span><div class="bar${INC.has(c)?' in':''}" style="width:${(x.v/maxv*100).toFixed(1)}%"></div>${state}</span><span class="num">${eur(x.v)}</span></div>`};
   const diff=r.real!=null?r.real-r.fin:null;const sm='style="cursor:pointer;min-height:44px;padding-top:10px;font-weight:600"';
   $('v-mese').innerHTML=`<div class="mnav"><button type="button" id="mprev" aria-label="Mese precedente">‹</button><h2>${mLab(sel)}${sel===CUR?' · in corso':sel<CUR?' · chiuso':' · previsione'}</h2><button type="button" id="mnext" aria-label="Mese successivo">›</button>${sel!==CUR?'<button type="button" id="mtoday">Oggi</button>':''}</div>
