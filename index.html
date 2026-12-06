@@ -149,7 +149,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--rare);box-shadow:0 0 
   <section id="v-cestino" hidden></section>
   <section id="v-impostazioni" hidden></section>
 </div></main>
-<footer class="foot">Lo Scrigno del Focolare · © 2026 Mirko Bravi. Tutti i diritti riservati.</footer>
+<footer class="foot">Lo Scrigno del Focolare · © 2026 Mirko Giuseppe Bravi. Tutti i diritti riservati.</footer>
 <dialog id="dlg"><form id="dform" method="dialog"></form></dialog>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="tundo" type="button">Annulla</button></div>
 <script>
@@ -166,8 +166,9 @@ const DEF_RULES=[['esselunga','spesa'],['coop','spesa'],['conad','spesa'],['lidl
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let PRIV=localStorage.getItem('bil-priv')==='1';
-const eur=v=>PRIV?'••• €':(v<0?'−':'')+Math.abs(v).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
-const eur0=v=>PRIV?'••• €':(v<0?'−':'')+Math.abs(Math.round(v)).toLocaleString('it-IT')+' €';
+const eur=v=>(v<0?'−':'')+Math.abs(v).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const eurS=v=>PRIV?'••• €':eur(v),eurS0=v=>PRIV?'••• €':eur0(v);/* saldi: nascosti in modalità riservata */
+const eur0=v=>(v<0?'−':'')+Math.abs(Math.round(v)).toLocaleString('it-IT')+' €';
 const now=new Date(),CUR=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
 const TODAY=CUR+'-'+String(now.getDate()).padStart(2,'0');
 const addM=(m,n)=>{let[y,mo]=m.split('-').map(Number);mo+=n;y+=Math.floor((mo-1)/12);mo=((mo-1)%12+12)%12+1;return y+'-'+String(mo).padStart(2,'0')};
@@ -247,9 +248,9 @@ function renderTop(R){
      ${rec.length?`<ul class="up">${rec.map(i=>`<li data-ed="${esc(i.id)}" style="cursor:pointer"><span>${esc(i.g?dd(i):'')}</span><span>${esc(i.d||(i.uso?'Spesa in contanti':'Versamento'))}${i.cash?' <small class="note">('+esc(CN[i.c])+')</small>':''}</span><span class="num">${i.uso||i.cash?'':'+'}${eur(i.a)}</span></li>`).join('')}</ul>`:'<p class="note">Nessun movimento ancora.</p>'}</div>`};
   const budHtml=cashCard()+bud('spesa')+bud('extra')+['regali','ferie'].map(k=>c.cats[k].p>0||c.cats[k].a>0?bud(k):'').join('');
   const sa=saldoOggi();
-  $('glance').innerHTML=`<div class="card"><h3>Saldo attuale del conto · oggi</h3><div class="big ${sa<0?'neg':''}">${eur(sa)}</div>
+  $('glance').innerHTML=`<div class="card"><h3>Saldo attuale del conto · oggi</h3><div class="big ${sa<0?'neg':''}">${eurS(sa)}</div>
     <p class="note" style="margin:4px 0 12px">Saldo del ${esc((cfg.saldoData||'').split('-').reverse().join('/'))} più i movimenti reali registrati fino a oggi: dovrebbe coincidere con l'app della carta.</p>
-    <h3>${mLab(c.m)} · saldo previsto a fine mese</h3><div class="big ${c.fin<0?'neg':''}" style="font-size:clamp(28px,4vw,38px)">${eur(c.fin)}</div>
+    <h3>${mLab(c.m)} · saldo previsto a fine mese</h3><div class="big ${c.fin<0?'neg':''}" style="font-size:clamp(28px,4vw,38px)">${eurS(c.fin)}</div>
     <p class="note" style="margin:8px 0 10px">Devono ancora entrare <b class="pos">${eur0(inN)}</b> e uscire <b class="neg">${eur0(outN)}</b>.</p>
     <details><summary style="cursor:pointer;min-height:32px">Pagamenti fissi ancora da fare (${pend.length})</summary>${pend.length?`<ul class="up">${pend.map(i=>`<li><span>${esc(dd(i))}</span><span>${esc(i.d||CN[i.c])}</span><span class="num ${INC.has(i.c)?'pos':''}">${INC.has(i.c)?'+':'−'}${eur(i.a)}</span></li>`).join('')}</ul>`:'<p class="note">Tutto pagato e confermato.</p>'}</details>
     <p style="margin:10px 0 0"><a href="#notifiche">Notifiche da confermare${queue.length?' <span class="badge">'+queue.length+'</span>':''}</a></p></div>${budHtml}`;
@@ -258,7 +259,7 @@ function renderTop(R){
   $('glance').querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{const k=b.dataset.bg,it=items().find(i=>i.p&&i.c===k&&i.m===c.m);if(it)editDialog(it,false);else quickAdd(k,c.m===CUR?TODAY:c.m+'-01',true)});
   $('glance').querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{budOpen[b.dataset.more]=!budOpen[b.dataset.more];render()});
   $('glance').querySelectorAll('[data-ed]').forEach(li=>li.onclick=()=>{const it=items().find(x=>x.id===li.dataset.ed);if(it)editDialog(it)});
-  $('kpis').innerHTML=`<span>Fine periodo (${mShort(last.m)}): <b class="${last.fin<0?'neg':''}">${eur0(last.fin)}</b></span><span>Punto più basso da qui: <b class="${low.fin<0?'neg':''}">${eur0(low.fin)}</b> a ${mShort(low.m)}</span>${unc?`<span class="flag">${unc} mesi chiusi da confermare</span>`:''}`;
+  $('kpis').innerHTML=`<span>Fine periodo (${mShort(last.m)}): <b class="${last.fin<0?'neg':''}">${eurS0(last.fin)}</b></span><span>Punto più basso da qui: <b class="${low.fin<0?'neg':''}">${eurS0(low.fin)}</b> a ${mShort(low.m)}</span>${unc?`<span class="flag">${unc} mesi chiusi da confermare</span>`:''}`;
   drawChart(R)}
 let chartR=[];const budOpen={};
 function drawChart(R){chartR=R;const s=$('svg'),W=s.clientWidth,H=s.clientHeight;if(!W||!R.length)return;
@@ -292,14 +293,14 @@ function renderMese(R){
   const diff=r.real!=null?r.real-r.fin:null;const sm='style="cursor:pointer;min-height:44px;padding-top:10px;font-weight:600"';
   $('v-mese').innerHTML=`<div class="mnav"><button type="button" id="mprev" aria-label="Mese precedente">‹</button><h2>${mLab(sel)}${sel===CUR?' · in corso':sel<CUR?' · chiuso':' · previsione'}</h2><button type="button" id="mnext" aria-label="Mese successivo">›</button>${sel!==CUR?'<button type="button" id="mtoday">Oggi</button>':''}</div>
   <div class="card">
-   <div class="row tot"><span>Saldo inizio</span><span></span><span class="num">${eur(r.ini)}</span></div>
+   <div class="row tot"><span>Saldo inizio</span><span></span><span class="num">${eurS(r.ini)}</span></div>
    <div class="row"><span>Entrate</span><span></span><span class="num pos">${eur(r.ent)}</span></div>
    <div class="row"><span>Uscite</span><span></span><span class="num neg">${eur(-r.usc)}</span></div>
-   <div class="row tot"><span>Saldo fine mese</span><span></span><span class="num ${r.fin<0?'neg':''}">${eur(r.fin)}</span></div>
+   <div class="row tot"><span>Saldo fine mese</span><span></span><span class="num ${r.fin<0?'neg':''}">${eurS(r.fin)}</span></div>
    <details><summary ${sm}>Dettaglio per categoria</summary>${CATS.filter(c=>c[2]).map(c=>line(c[0])).join('')}${OUT.map(line).join('')}</details>
    <details${diff!=null?' open':''}><summary ${sm}>Controllo con il saldo reale del conto</summary>
-    <form id="realf" class="form" style="margin-top:8px"><div><label for="real">Saldo reale a fine mese</label><input id="real" inputmode="decimal" placeholder="facoltativo" value="${r.real!=null?String(r.real).replace('.',','):''}"></div><button type="submit">Salva</button></form>
-    ${diff!=null?`<p class="note">Differenza tra conto reale e calcolo: <b class="${Math.abs(diff)>1?'neg':'pos'}">${eur(diff)}</b>${Math.abs(diff)>1?': manca o è di troppo qualche movimento.':': torna.'}</p>`:''}</details>
+    <form id="realf" class="form" style="margin-top:8px"><div><label for="real">Saldo reale a fine mese</label><input id="real" inputmode="decimal" placeholder="${PRIV&&r.real!=null?'nascosto':'facoltativo'}" value="${r.real!=null&&!PRIV?String(r.real).replace('.',','):''}"></div><button type="submit">Salva</button></form>
+    ${diff!=null?`<p class="note">Differenza tra conto reale e calcolo: <b class="${Math.abs(diff)>1?'neg':'pos'}">${eurS(diff)}</b>${Math.abs(diff)>1?': manca o è di troppo qualche movimento.':': torna.'}</p>`:''}</details>
    <button type="button" id="madd" style="margin-top:10px;width:100%">+ Altro movimento (bolletta, versamento, previsione…)</button>
   </div>
   <div class="card" style="margin-top:16px"><h2>Movimenti <span class="note">(${its.length}) · tocca una riga per modificarla</span></h2>
@@ -308,7 +309,7 @@ function renderMese(R){
   $('mnext').onclick=()=>{sel=addM(sel,1);if(sel>cfg.meseFinale)sel=cfg.meseFinale;render()};
   $('mtoday')&&($('mtoday').onclick=()=>{sel=CUR;render()});
   $('madd').onclick=()=>quickAdd('utenze',sel===CUR?TODAY:sel+'-01',sel>CUR);
-  $('realf').onsubmit=e=>{e.preventDefault();const v=$('real').value.trim();cfg.saldiReali??={};if(v==='')delete cfg.saldiReali[sel];else{const n=num(v);if(isNaN(n))return;cfg.saldiReali[sel]=n}saveCfg();render()};
+  $('realf').onsubmit=e=>{e.preventDefault();const v=$('real').value.trim();if(PRIV&&v==='')return;cfg.saldiReali??={};if(v==='')delete cfg.saldiReali[sel];else{const n=num(v);if(isNaN(n))return;cfg.saldiReali[sel]=n}saveCfg();render()};
 }
 function quickAdd(pre,dflt,isPrev){pre=typeof pre==='string'?pre:'spesa';dflt=dflt||TODAY;const qc=['spesa','extra','utenze','abbonamenti','carta','altro','regali','ferie','condominio','affitto','tari','versamento','aggiuntivo'];
   $('dform').innerHTML=`<h2 tabindex="-1" autofocus>${pre==='spesa'?'Nuovo scontrino spesa':pre==='extra'?'Nuova spesa extra':'Nuovo movimento'}</h2><label for="qa">Importo €</label><input id="qa" inputmode="decimal" placeholder="0,00" autocomplete="off">
@@ -354,7 +355,7 @@ function renderRegistro(R){
   $('v-registro').innerHTML=`<div class="mnav"><h2>Registro mensile</h2><label for="ry" style="margin:0">Anno</label><select id="ry" style="width:auto">${ys.map(y=>`<option${y===regYear?' selected':''}>${y}</option>`).join('')}</select></div>
   <p class="note">Come le righe dell'Excel, ma per anno solare. In corsivo i mesi con sola previsione, in arancio i mesi chiusi ancora da confermare. Clicca un mese per aprirlo.</p>
   <div class="scroll card" style="padding:0"><table><thead><tr><th>Mese</th><th>Saldo inizio</th>${CATS.map(c=>`<th>${esc(c[1].replace(' (luce e gas)','').replace(' conto comune',''))}</th>`).join('')}<th>Saldo fine</th></tr></thead><tbody>
-  ${rows.map(r=>`<tr class="${r.m===CUR?'cur':''}" data-m="${r.m}" style="cursor:pointer"><td><a href="#mese" data-m="${r.m}">${mShort(r.m)}</a></td><td>${eur(r.ini).replace(' €','')}</td>${CATS.map(c=>cell(r,c[0])).join('')}<td class="${r.fin<0?'neg':''}"><b>${eur(r.fin).replace(' €','')}</b></td></tr>`).join('')}
+  ${rows.map(r=>`<tr class="${r.m===CUR?'cur':''}" data-m="${r.m}" style="cursor:pointer"><td><a href="#mese" data-m="${r.m}">${mShort(r.m)}</a></td><td>${eurS(r.ini).replace(' €','')}</td>${CATS.map(c=>cell(r,c[0])).join('')}<td class="${r.fin<0?'neg':''}"><b>${eurS(r.fin).replace(' €','')}</b></td></tr>`).join('')}
   <tr><td><b>Totale</b></td><td></td>${CATS.map(c=>`<td><b>${eur(tot(c[0])).replace(' €','')}</b></td>`).join('')}<td></td></tr></tbody></table></div>`;
   $('ry').onchange=e=>{regYear=+e.target.value;render()};
   $('v-registro').querySelectorAll('tr[data-m]').forEach(tr=>tr.onclick=e=>{e.preventDefault();sel=tr.dataset.m;go('mese')});
@@ -368,11 +369,11 @@ function renderAnni(R){
   $('v-anni').innerHTML=`<h2>Riepilogo per anno solare</h2><p class="note">${ys[0]} e ${ys[ys.length-1]} sono anni parziali (${A[ys[0]].n} e ${A[ys[ys.length-1]].n} mesi). Gli anni futuri sono previsioni.</p>
   <div class="card" style="margin-bottom:20px">${ys.map(y=>{const n=A[y].ent-A[y].usc;return `<div class="row"><span>${y}</span><span><div class="bar${n>=0?' in':''}" style="width:${(Math.abs(n)/mxNet*100).toFixed(1)}%"></div></span><span class="num ${n<0?'neg':'pos'}">${n>=0?'+':''}${eur0(n)}</span></div>`}).join('')}<p class="note">Risparmio netto dell'anno (entrate meno uscite).</p></div>
   <div class="scroll card" style="padding:0"><table><thead><tr><th>Voce</th>${ys.map(y=>`<th>${y}</th>`).join('')}</tr></thead><tbody>
-  <tr><td>Saldo inizio anno</td>${ys.map(y=>`<td>${eur0(A[y].ini)}</td>`).join('')}</tr>
+  <tr><td>Saldo inizio anno</td>${ys.map(y=>`<td>${eurS0(A[y].ini)}</td>`).join('')}</tr>
   ${CATS.map(c=>`<tr><td>${esc(c[1])}</td>${ys.map(y=>`<td class="${c[2]?'pos':''}">${A[y].c[c[0]]?eur0(c[2]?A[y].c[c[0]]:-A[y].c[c[0]]):''}</td>`).join('')}</tr>`).join('')}
   <tr><td><b>Entrate</b></td>${ys.map(y=>`<td class="pos"><b>${eur0(A[y].ent)}</b></td>`).join('')}</tr>
   <tr><td><b>Uscite</b></td>${ys.map(y=>`<td class="neg"><b>${eur0(-A[y].usc)}</b></td>`).join('')}</tr>
-  <tr><td><b>Saldo fine anno</b></td>${ys.map(y=>`<td><b>${eur0(A[y].fin)}</b></td>`).join('')}</tr></tbody></table></div>`;
+  <tr><td><b>Saldo fine anno</b></td>${ys.map(y=>`<td><b>${eurS0(A[y].fin)}</b></td>`).join('')}</tr></tbody></table></div>`;
 }
 
 /* ---------- Analisi: come sono suddivise le spese in un periodo ---------- */
