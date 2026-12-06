@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lo Scrigno del Focolare</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#2a1d12">
+<meta name="theme-color" content="#0d0f14">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,11 +16,11 @@
    PICTURE: grande profilo del saldo fine mese da ott 2025 a gen 2032, passato pieno, futuro tratteggiato.
    COLOUR and TYPE: terra #fbfbf2, inchiostro #13242e, mare per le entrate, marrone per le uscite, magenta per il saldo; Overpass.
    LAYOUT: titolo e cifre chiave, grafico a tutta larghezza, schede Mese / Registro / Anni / Notifiche / Impostazioni. */
-:root{color-scheme:light dark;
---bg:light-dark(#efe2c2,#15100b);--ink:light-dark(#2b1d0e,#f1e4c3);--mut:light-dark(#6e5a3c,#b8a67f);
---sea:light-dark(#cfe0c0,#1f3a2a);--seaD:light-dark(#2f6b3a,#7fcf8f);--brn:light-dark(#9b2d1f,#e2775f);
---mag:light-dark(#a8791f,#e0b04a);--onmag:#1d1308;--card:light-dark(#f8efd8,#231a12);--line:light-dark(#c9b088,#4a3820);
---warn:light-dark(#a35a00,#f0a63c);--ok:light-dark(#2f6b3a,#7fcf8f);--gold:light-dark(#8a6418,#e8c26a)}
+:root{color-scheme:dark;
+--bg:#0a0c10;--ink:#f2ead6;--mut:#a99f88;
+--sea:#16351d;--seaD:#3ddc55;--brn:#ff5a4a;
+--mag:#c9a227;--onmag:#140e02;--card:#14161c;--line:#5c4a26;
+--warn:#ff8000;--ok:#3ddc55;--gold:#ffd100;--epic:#a335ee;--rare:#3a8ee6}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 'Alegreya Sans',system-ui,sans-serif;overflow-x:clip}
@@ -101,19 +101,25 @@ nav.tabs a.on{color:var(--ink);border-color:var(--mag)}
  dialog{width:100vw;max-width:100vw;max-height:92vh;margin:auto 0 0;border-radius:14px 14px 0 0;padding:14px}
  .toast{bottom:max(12px,env(safe-area-inset-bottom))}.form{gap:8px}th,td{padding:6px 6px}}
 /* tema fantasy: pergamena, oro e legno di taverna (stile originale) */
-body{background:var(--bg) radial-gradient(ellipse at top,color-mix(in srgb,var(--mag) 12%,transparent),transparent 60%) fixed}
+body{background:radial-gradient(ellipse at 50% -10%,rgb(58 142 230/.18),transparent 55%),radial-gradient(ellipse at 50% 110%,rgb(201 162 39/.10),transparent 60%),var(--bg);background-attachment:fixed}
 h1,h2,h3,.big,nav.tabs a{font-family:Cinzel,Georgia,serif;letter-spacing:.02em}
 h1{color:var(--gold);text-shadow:0 1px 0 rgb(0 0 0/.35)}
-.card{background:linear-gradient(180deg,color-mix(in srgb,var(--card) 92%,var(--mag)),var(--card));border:1px solid var(--line);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--mag) 25%,transparent),0 3px 10px rgb(0 0 0/.18);border-radius:12px}
+.card{background:linear-gradient(180deg,#1b1e26,#121419);border-width:2px;border:1px solid var(--line);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--mag) 25%,transparent),0 3px 10px rgb(0 0 0/.18);border-radius:12px}
 .card h2,.card h3{border-bottom:1px solid color-mix(in srgb,var(--mag) 35%,transparent);padding-bottom:6px}
 .card h2::before,.card h3::before{content:"◆ ";color:var(--gold);font-size:.7em;vertical-align:.15em}
-.appbar{background:linear-gradient(180deg,light-dark(#e4d2a6,#2a1d12),var(--bg));border-bottom:2px solid var(--mag)}
+.appbar{background:linear-gradient(180deg,#1c1f27,#0d0f14);border-bottom:2px solid var(--mag);box-shadow:0 2px 0 #000,0 4px 14px rgb(0 0 0/.6)}
 nav.tabs a.on{color:var(--gold);border-color:var(--gold)}
 button,.btn{border-radius:6px;border-color:color-mix(in srgb,var(--mag) 50%,var(--line))}
-button.pri{background:linear-gradient(180deg,light-dark(#d4a84a,#f0c868),var(--mag));color:var(--onmag);box-shadow:inset 0 1px 0 rgb(255 255 255/.35),0 2px 4px rgb(0 0 0/.25);text-shadow:0 1px 0 rgb(255 255 255/.25)}
+button.pri{background:linear-gradient(180deg,#f3cf4a,#b8860b 55%,#8a6410);color:var(--onmag);box-shadow:inset 0 1px 0 rgb(255 255 255/.35),0 2px 4px rgb(0 0 0/.25);text-shadow:0 1px 0 rgb(255 255 255/.25)}
 .meter{background:color-mix(in srgb,var(--line) 70%,transparent);border:1px solid var(--line)}.meter i{background:linear-gradient(90deg,var(--seaD),color-mix(in srgb,var(--seaD) 70%,var(--gold)))}
 .big{color:var(--gold)}.big.neg{color:var(--brn)}
 dialog{border:2px solid var(--mag);background:var(--card)}
+.card h2,.card h3,h2{color:var(--gold)}
+.badge{background:var(--epic);color:#fff}
+.pos{color:var(--seaD)}.neg{color:var(--brn)}
+nav.tabs a{color:#cbbf9f}nav.tabs a.on{text-shadow:0 0 8px rgb(255 209 0/.45)}
+input,select,textarea{background:#0e1015;border-color:#4a3c20}
+input:focus,select:focus,textarea:focus{border-color:var(--rare);box-shadow:0 0 0 2px rgb(58 142 230/.35);outline:none}
 .foot{text-align:center;color:var(--mut);font-size:13px;padding:18px 12px calc(18px + env(safe-area-inset-bottom))}
 @media(prefers-reduced-motion:no-preference){.bar{transition:width .3s}}
 </style>
