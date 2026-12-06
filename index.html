@@ -294,8 +294,8 @@ function renderMese(R){
   $('v-mese').innerHTML=`<div class="mnav"><button type="button" id="mprev" aria-label="Mese precedente">‹</button><h2>${mLab(sel)}${sel===CUR?' · in corso':sel<CUR?' · chiuso':' · previsione'}</h2><button type="button" id="mnext" aria-label="Mese successivo">›</button>${sel!==CUR?'<button type="button" id="mtoday">Oggi</button>':''}</div>
   <div class="card">
    <div class="row tot"><span>Saldo inizio</span><span></span><span class="num">${eurS(r.ini)}</span></div>
-   <div class="row"><span>Entrate</span><span></span><span class="num pos">${eur(r.ent)}</span></div>
-   <div class="row"><span>Uscite</span><span></span><span class="num neg">${eur(-r.usc)}</span></div>
+   <div class="row"><span>Entrate</span><span></span><span class="num pos">${eurS(r.ent)}</span></div>
+   <div class="row"><span>Uscite</span><span></span><span class="num neg">${eurS(-r.usc)}</span></div>
    <div class="row tot"><span>Saldo fine mese</span><span></span><span class="num ${r.fin<0?'neg':''}">${eurS(r.fin)}</span></div>
    <details><summary ${sm}>Dettaglio per categoria</summary>${CATS.filter(c=>c[2]).map(c=>line(c[0])).join('')}${OUT.map(line).join('')}</details>
    <details${diff!=null?' open':''}><summary ${sm}>Controllo con il saldo reale del conto</summary>
@@ -367,12 +367,12 @@ function renderAnni(R){
   const agg=y=>{const rs=R.filter(r=>r.m.startsWith(y));const o={n:rs.length,ent:0,usc:0,fin:rs[rs.length-1].fin,ini:rs[0].ini,c:{}};for(const r of rs){o.ent+=r.ent;o.usc+=r.usc;for(const c in r.cats)o.c[c]=(o.c[c]||0)+r.cats[c].v}return o};
   const A=Object.fromEntries(ys.map(y=>[y,agg(y)]));const mxNet=Math.max(1,...ys.map(y=>Math.abs(A[y].ent-A[y].usc)));
   $('v-anni').innerHTML=`<h2>Riepilogo per anno solare</h2><p class="note">${ys[0]} e ${ys[ys.length-1]} sono anni parziali (${A[ys[0]].n} e ${A[ys[ys.length-1]].n} mesi). Gli anni futuri sono previsioni.</p>
-  <div class="card" style="margin-bottom:20px">${ys.map(y=>{const n=A[y].ent-A[y].usc;return `<div class="row"><span>${y}</span><span><div class="bar${n>=0?' in':''}" style="width:${(Math.abs(n)/mxNet*100).toFixed(1)}%"></div></span><span class="num ${n<0?'neg':'pos'}">${n>=0?'+':''}${eur0(n)}</span></div>`}).join('')}<p class="note">Risparmio netto dell'anno (entrate meno uscite).</p></div>
+  <div class="card" style="margin-bottom:20px">${ys.map(y=>{const n=A[y].ent-A[y].usc;return `<div class="row"><span>${y}</span><span><div class="bar${n>=0?' in':''}" style="width:${(Math.abs(n)/mxNet*100).toFixed(1)}%"></div></span><span class="num ${n<0?'neg':'pos'}">${n>=0?'+':''}${eurS0(n)}</span></div>`}).join('')}<p class="note">Risparmio netto dell'anno (entrate meno uscite).</p></div>
   <div class="scroll card" style="padding:0"><table><thead><tr><th>Voce</th>${ys.map(y=>`<th>${y}</th>`).join('')}</tr></thead><tbody>
   <tr><td>Saldo inizio anno</td>${ys.map(y=>`<td>${eurS0(A[y].ini)}</td>`).join('')}</tr>
   ${CATS.map(c=>`<tr><td>${esc(c[1])}</td>${ys.map(y=>`<td class="${c[2]?'pos':''}">${A[y].c[c[0]]?eur0(c[2]?A[y].c[c[0]]:-A[y].c[c[0]]):''}</td>`).join('')}</tr>`).join('')}
-  <tr><td><b>Entrate</b></td>${ys.map(y=>`<td class="pos"><b>${eur0(A[y].ent)}</b></td>`).join('')}</tr>
-  <tr><td><b>Uscite</b></td>${ys.map(y=>`<td class="neg"><b>${eur0(-A[y].usc)}</b></td>`).join('')}</tr>
+  <tr><td><b>Entrate</b></td>${ys.map(y=>`<td class="pos"><b>${eurS0(A[y].ent)}</b></td>`).join('')}</tr>
+  <tr><td><b>Uscite</b></td>${ys.map(y=>`<td class="neg"><b>${eurS0(-A[y].usc)}</b></td>`).join('')}</tr>
   <tr><td><b>Saldo fine anno</b></td>${ys.map(y=>`<td><b>${eurS0(A[y].fin)}</b></td>`).join('')}</tr></tbody></table></div>`;
 }
 
@@ -397,10 +397,10 @@ function renderAnalisi(R0){const P=preR(),R=[...P,...R0],first=R[0].m;let[da,a]=
    <label class="chk"><input type="checkbox" id="ans"${AN.solo?' checked':''}> Solo movimenti reali (senza previsioni)</label></div>
    <p class="note" style="margin-bottom:0">${esc(mLab(da))}${a!==da?' – '+esc(mLab(a)):''} · ${rs.length} ${rs.length===1?'mese':'mesi'}${fut?' · comprende importi previsti':''}</p>${rs.some(r=>r.pre)?'<p class="note" style="margin-bottom:0">Prima di dicembre 2026 ci sono solo bollette, spesa ed extra presi dall\'Excel: entrate e altre uscite di quei mesi non sono registrate.</p>':''}</div>
   <div class="card" style="margin-bottom:16px">
-   <div class="row"><span>Entrate</span><span></span><span class="num pos">${eur(ent)}</span></div>
-   <div class="row"><span>Uscite</span><span></span><span class="num neg">${eur(-usc)}</span></div>
-   <div class="row tot"><span>Differenza</span><span></span><span class="num ${ent-usc<0?'neg':'pos'}">${ent-usc>=0?'+':''}${eur(ent-usc)}</span></div>
-   ${rs.length>1?`<p class="note" style="margin-bottom:0">Media al mese: uscite ${eur0(usc/n)} · spesa ${eur0((tot.spesa||0)/n)} · extra ${eur0((tot.extra||0)/n)}</p>`:''}</div>
+   <div class="row"><span>Entrate</span><span></span><span class="num pos">${eurS(ent)}</span></div>
+   <div class="row"><span>Uscite</span><span></span><span class="num neg">${eurS(-usc)}</span></div>
+   <div class="row tot"><span>Differenza</span><span></span><span class="num ${ent-usc<0?'neg':'pos'}">${ent-usc>=0?'+':''}${eurS(ent-usc)}</span></div>
+   ${rs.length>1?`<p class="note" style="margin-bottom:0">Media al mese: uscite ${eurS0(usc/n)} · spesa ${eur0((tot.spesa||0)/n)} · extra ${eur0((tot.extra||0)/n)}</p>`:''}</div>
   <div class="card"><h3 style="margin-top:0">Uscite per categoria <span class="note">· tocca per il dettaglio mese per mese</span></h3>
    ${outs.length?outs.map(c=>`<details data-anc="${c}"${AN.open[c]?' open':''}><summary ${sm}><div class="row" style="grid-template-columns:8.5em minmax(0,1fr) 6.5em"><span>${esc(CN[c])}<small class="note" style="display:block">${(tot[c]/usc*100).toFixed(0)}%</small></span><span><div class="bar" style="width:${(tot[c]/mx*100).toFixed(1)}%"></div></span><span class="num">${eur(tot[c])}</span></div></summary>
     <ul class="up" style="margin:4px 0 10px">${permese(c)}</ul></details>`).join(''):'<p class="note">Nessuna uscita in questo periodo.</p>'}</div>`;
