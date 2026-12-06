@@ -277,17 +277,17 @@ function renderTop(R){
   let outN=pend.filter(i=>!INC.has(i.c)).reduce((s,i)=>s+i.a,0);
   const dd=i=>i.g?i.g.slice(8)+' '+MESI[+i.g.slice(5,7)-1]:'entro fine mese';
   const bud=k=>{const x=c.cats[k];const used=x.a+(x.ov||0),b=x.p,left=b-used,pct=b?Math.min(100,used/b*100):(used?100:0);outN+=Math.max(0,left);
-    const rec=items().filter(i=>!i.p&&i.c===k&&i.m===c.m).sort((a,b)=>(b.g||'').localeCompare(a.g||''));const open=budOpen[k];
-    return `<div class="card"><div class="bud"><div><span style="font-size:20px">${CN[k]}</span><span class="num ${left<0?'neg':''}" style="font-size:20px">${b?(left>=0?'restano '+eur0(left):'sforato '+eur0(-left)+(k!=='ferie'&&c.cats.ferie.p>0&&c.m>=CUR?' · dalle ferie':'')):''}</span></div>
+    const rec=items().filter(i=>!i.p&&i.c===k&&i.m===c.m).sort((a,b)=>(b.g||'').localeCompare(a.g||''));
+    return `<div class="card"><div class="bud"><div><a href="#mese" data-allm="${k}" style="font-size:20px;color:inherit">${CN[k]} ›</a><span class="num ${left<0?'neg':''}" style="font-size:20px">${b?(left>=0?'restano '+eur0(left):'sforato '+eur0(-left)+(k!=='ferie'&&c.cats.ferie.p>0&&c.m>=CUR?' · dalle ferie':'')):''}</span></div>
      <div class="meter"><i class="${left<0?'o':pct>85?'w':''}" style="width:${pct.toFixed(0)}%"></i></div><div class="note">spesi <b>${eur(used)}</b>${x.ov?' (di cui '+eur(x.ov)+' per spesa ed extra oltre budget)':''}${b?' su '+eur0(b)+' di budget':' (nessun budget per questo mese)'} · ${rec.length} ${k==='spesa'?'scontrini':'voci'} · <button type="button" class="sm" data-bg="${k}" style="min-height:30px;padding:2px 8px">${b?'Cambia obiettivo':'Fissa obiettivo'}</button></div></div>
      <button type="button" class="pri" data-qa="${k}" style="width:100%;margin-bottom:8px">+ ${k==='spesa'?'Scontrino spesa':k==='regali'?'Regalo':k==='ferie'?'Spesa ferie':'Spesa extra'}</button>
-     ${rec.length?`<ul class="up">${(open?rec:rec.slice(0,5)).map(i=>`<li data-ed="${esc(i.id)}" style="cursor:pointer" title="Tocca per modificare"><span>${esc(i.g?dd(i):'')}</span><span>${esc(i.d||'Scontrino')}${i.cash?' <small class="note">· contanti</small>':''}</span><span class="num">${eur(i.a)}</span></li>`).join('')}</ul>${rec.length>5?`<button type="button" class="sm" data-more="${k}" style="margin-top:6px">${open?'Mostra meno':'Mostra tutti ('+rec.length+')'}</button>`:''}`:'<p class="note">Nessuno scontrino ancora questo mese.</p>'}</div>`};
+     ${rec.length?`<ul class="up">${rec.slice(0,4).map(i=>`<li data-ed="${esc(i.id)}" style="cursor:pointer" title="Tocca per modificare"><span>${esc(i.g?dd(i):'')}</span><span>${esc(i.d||'Scontrino')}${i.cash?' <small class="note">· contanti</small>':''}</span><span class="num">${eur(i.a)}</span></li>`).join('')}</ul>${rec.length>4?`<button type="button" class="sm" data-allm="${k}" style="margin-top:6px">Vedi tutti (${rec.length}) nel Mese ›</button>`:''}`:'<p class="note">Nessuno scontrino ancora questo mese.</p>'}</div>`};
   const cashCard=()=>{if(!cashMonth(c.m))return'';const {P,U,D,left,its}=cashState(c.m);
     const rec=its.filter(i=>!i.p).sort((a,b)=>(b.g||'').localeCompare(a.g||''));
-    return `<div class="card"><div class="bud"><div><span style="font-size:20px">Contanti da versare</span><span class="num" style="font-size:20px">${left>0?'da versare '+eur0(left):'tutto sistemato'}</span></div>
+    return `<div class="card"><div class="bud"><div><a href="#mese" data-allm="contanti" style="font-size:20px;color:inherit">Contanti da versare ›</a><span class="num" style="font-size:20px">${left>0?'da versare '+eur0(left):'tutto sistemato'}</span></div>
      <div class="meter"><i style="width:${P?Math.min(100,(U+D)/P*100).toFixed(0):0}%"></i></div><div class="note">su ${eur(P)}: usati per spesa ed extra <b>${eur(U)}</b>${D?' · versati <b>'+eur(D)+'</b>':''} · <button type="button" class="sm" data-cash="obj" style="min-height:30px;padding:2px 8px">Cambia importo</button></div></div>
      <div class="acts" style="justify-content:stretch;margin-bottom:8px"><button type="button" class="pri" data-cash="vers" style="flex:1"${left>0?'':' disabled'}>Ho versato</button></div>
-     ${rec.length?`<ul class="up">${rec.map(i=>`<li data-ed="${esc(i.id)}" style="cursor:pointer"><span>${esc(i.g?dd(i):'')}</span><span>${esc(i.d||(i.uso?'Spesa in contanti':'Versamento'))}${i.cash?' <small class="note">('+esc(CN[i.c])+')</small>':''}</span><span class="num">${i.uso||i.cash?'':'+'}${eur(i.a)}</span></li>`).join('')}</ul>`:'<p class="note">Nessun movimento ancora.</p>'}</div>`};
+     ${rec.length?`<ul class="up">${rec.slice(0,4).map(i=>`<li data-ed="${esc(i.id)}" style="cursor:pointer"><span>${esc(i.g?dd(i):'')}</span><span>${esc(i.d||(i.uso?'Spesa in contanti':'Versamento'))}${i.cash?' <small class="note">('+esc(CN[i.c])+')</small>':''}</span><span class="num">${i.uso||i.cash?'':'+'}${eur(i.a)}</span></li>`).join('')}</ul>${rec.length>4?`<button type="button" class="sm" data-allm="contanti" style="margin-top:6px">Vedi tutti (${rec.length}) nel Mese ›</button>`:''}`:'<p class="note">Nessun movimento ancora.</p>'}</div>`};
   const opt=k=>c.cats[k].p>0||c.cats[k].a>0?bud(k):'';const budHtml=bud('spesa')+bud('extra')+opt('regali')+cashCard()+opt('ferie');
   const sa=saldoOggi();
   $('glance').innerHTML=`<div class="card"><h3>Saldo attuale del conto · oggi</h3><div class="big ${sa<0?'neg':''}">${eurS(sa)}</div>
@@ -299,11 +299,11 @@ function renderTop(R){
   $('glance').querySelectorAll('[data-qa]').forEach(b=>b.onclick=()=>quickAdd(b.dataset.qa));
   $('glance').querySelectorAll('[data-cash]').forEach(b=>b.onclick=()=>{const k=b.dataset.cash,ob=items().find(i=>i.c==='contanti'&&i.p&&i.m===c.m);if(k==='obj'){if(ob)editDialog(ob,false);return}cashAdd(k,c.m)});
   $('glance').querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{const k=b.dataset.bg,it=items().find(i=>i.p&&i.c===k&&i.m===c.m);if(it)editDialog(it,false);else quickAdd(k,c.m===CUR?TODAY:c.m+'-01',true)});
-  $('glance').querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{budOpen[b.dataset.more]=!budOpen[b.dataset.more];render()});
+  $('glance').querySelectorAll('[data-allm]').forEach(b=>b.onclick=e=>{e.preventDefault();mFilt=b.dataset.allm;sel=c.m;go('mese');scrollTo(0,0)});
   $('glance').querySelectorAll('[data-ed]').forEach(li=>li.onclick=()=>{const it=items().find(x=>x.id===li.dataset.ed);if(it)editDialog(it)});
   $('kpis').innerHTML=`<span>Fine periodo (${mShort(last.m)}): <b class="${last.fin<0?'neg':''}">${eurS0(last.fin)}</b></span><span>Punto più basso da qui: <b class="${low.fin<0?'neg':''}">${eurS0(low.fin)}</b> a ${mShort(low.m)}</span>${unc?`<span class="flag">${unc} mesi chiusi da confermare</span>`:''}`;
   drawChart(R)}
-let chartR=[];const budOpen={};
+let chartR=[],mFilt='';
 function drawChart(R){chartR=R;const s=$('svg'),W=s.clientWidth,H=s.clientHeight;if(!W||!R.length)return;
   const pl=W<520?8:58,pr=12,pt=14,pb=28,vals=R.map(r=>r.fin),mn=Math.min(0,...vals),mx=Math.max(...vals,1);
   const x=i=>pl+(W-pl-pr)*i/(R.length-1||1),y=v=>pt+(H-pt-pb)*(1-(v-mn)/(mx-mn||1));
@@ -329,11 +329,16 @@ const catOpts=(v,onlyOut)=>CATS.filter(c=>!onlyOut||!c[2]).map(c=>`<option value
 function renderMese(R){
   const r=R.find(x=>x.m===sel)||R[0];if(!r)return;sel=r.m;
   const its=items().filter(i=>i.m===sel).sort((a,b)=>(a.p||0)-(b.p||0)||(b.g||'').localeCompare(a.g||'')||CATS.findIndex(c=>c[0]===a.c)-CATS.findIndex(c=>c[0]===b.c));
+  const inF=i=>!mFilt||(mFilt==='contanti'?(i.c==='contanti'||i.cash||i.uso):i.c===mFilt);const fits=its.filter(inF);
+  const pres=CATS.filter(c=>its.some(i=>i.c===c[0]));
   const maxv=Math.max(1,...Object.values(r.cats).map(c=>c.v));
   const line=c=>{const x=r.cats[c];if(!x.v&&!x.p)return'';const state=x.u?'<span class="flag">● da confermare</span>':!BUD.has(c)?(x.a>0&&x.p>0?'<span class="note">di cui '+eur(x.p)+' ancora previsti</span>':x.a>0?'':'<span class="note">previsto</span>'):(x.a>0?(x.p>x.a&&sel>=CUR?'<span class="note">reale '+eur(x.a)+' su '+eur(x.p)+' previsti</span>':''):'<span class="note">previsto</span>');
     return `<div class="row"><span>${CN[c]}</span><span><div class="bar${INC.has(c)?' in':''}" style="width:${(x.v/maxv*100).toFixed(1)}%"></div>${state}</span><span class="num">${eur(x.v)}</span></div>`};
   const diff=r.real!=null?r.real-r.fin:null;const sm='style="cursor:pointer;min-height:44px;padding-top:10px;font-weight:600"';
   $('v-mese').innerHTML=`<div class="mnav"><button type="button" id="mprev" aria-label="Mese precedente">‹</button><h2>${mLab(sel)}${sel===CUR?' · in corso':sel<CUR?' · chiuso':' · previsione'}</h2><button type="button" id="mnext" aria-label="Mese successivo">›</button>${sel!==CUR?'<button type="button" id="mtoday">Oggi</button>':''}</div>
+  <div class="card" style="margin-bottom:16px"><h2>Movimenti <span class="note">(${fits.length}) · tocca una riga per modificarla</span></h2>
+   ${pres.length>1?`<div class="pills" style="margin-bottom:8px"><label><input type="radio" name="mf" value=""${mFilt?'':' checked'}><span>Tutti</span></label>${pres.map(c=>`<label><input type="radio" name="mf" value="${c[0]}"${mFilt===c[0]?' checked':''}><span>${esc(c[1].replace(' (luce e gas)','').replace(' conto comune',''))}</span></label>`).join('')}</div>`:''}
+   ${fits.length?`<ul class="list">${fits.map(itemLi).join('')}</ul>`:'<p class="note">Nessun movimento'+(mFilt?' di questa categoria':'')+' in questo mese.</p>'}</div>
   <div class="card">
    <div class="row tot"><span>Saldo inizio</span><span></span><span class="num">${eurS(r.ini)}</span></div>
    <div class="row"><span>Entrate</span><span></span><span class="num pos">${eurS(r.ent)}</span></div>
@@ -345,8 +350,8 @@ function renderMese(R){
     ${diff!=null?`<p class="note">Differenza tra conto reale e calcolo: <b class="${Math.abs(diff)>1?'neg':'pos'}">${eurS(diff)}</b>${Math.abs(diff)>1?': manca o è di troppo qualche movimento.':': torna.'}</p>`:''}</details>
    <button type="button" id="madd" style="margin-top:10px;width:100%">+ Altro movimento (bolletta, versamento, previsione…)</button>
   </div>
-  <div class="card" style="margin-top:16px"><h2>Movimenti <span class="note">(${its.length}) · tocca una riga per modificarla</span></h2>
-   ${its.length?`<ul class="list">${its.map(itemLi).join('')}</ul>`:'<p class="note">Nessun movimento in questo mese.</p>'}</div>`;
+`;
+  document.querySelectorAll('input[name=mf]').forEach(x=>x.onchange=()=>{mFilt=x.value;render()});
   $('mprev').onclick=()=>{sel=addM(sel,-1);if(sel<cfg.meseIniziale)sel=cfg.meseIniziale;render()};
   $('mnext').onclick=()=>{sel=addM(sel,1);if(sel>cfg.meseFinale)sel=cfg.meseFinale;render()};
   $('mtoday')&&($('mtoday').onclick=()=>{sel=CUR;render()});
@@ -643,7 +648,7 @@ $('privb').onclick=()=>setPriv(!PRIV);setPriv(PRIV);
     const tabs=[...document.querySelectorAll('#tabs a')].map(a=>a.dataset.v),i=tabs.indexOf(view),j=i+(dx<0?1:-1);if(i<0||j<0||j>=tabs.length)return;
     setHash(tabs[j]);show(tabs[j]);const m=document.querySelector(tabs[j]==='home'?'#home':'#mainb');if(m&&m.animate)m.animate([{transform:`translateX(${dx<0?40:-40}px)`,opacity:.4},{transform:'none',opacity:1}],{duration:180,easing:'ease-out'})},{passive:true});
 })();
-document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||a.dataset.m)return;const v=a.getAttribute('href').slice(1);if(!VIEWS.includes(v))return;e.preventDefault();if(location.hash!=='#'+v)setHash(v);show(v)});
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||a.dataset.m)return;const v=a.getAttribute('href').slice(1);if(!VIEWS.includes(v))return;e.preventDefault();if(a.closest('#tabs'))mFilt='';if(location.hash!=='#'+v)setHash(v);show(v)});
 window.addEventListener('hashchange',route);
 $('v-registro').addEventListener('click',e=>{const a=e.target.closest('a[data-m]');if(a){e.preventDefault();sel=a.dataset.m;go('mese')}});
 function render(){if(!cfg)return;const R=compute();renderTop(R);$('qn').hidden=!queue.length;$('qn').textContent=queue.length;
