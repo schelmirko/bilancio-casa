@@ -162,8 +162,6 @@ tr.cur td{background:rgb(255 209 0/.08)}
 .toast{background:linear-gradient(180deg,#14204a,#080c1c);color:#f2e3b8;border:2px solid #c99a2e}
 a{color:#ffd100}
 .foot{color:#8a7a55;font-family:Cinzel,Georgia,serif;letter-spacing:.04em}
-.pjr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.8fr);gap:8px;align-items:end;padding:8px 0;border-bottom:1px solid rgb(201 154 46/.22)}.pjn{font-weight:600;align-self:center}.pjn small{display:block;color:var(--mut);font-weight:400;font-size:12px}.pjr label{font-size:12px}
-@media(max-width:600px){.pjr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pjn{grid-column:1/-1}}
 [hidden]{display:none!important}
 .foot{text-align:center;color:var(--mut);font-size:13px;padding:18px 12px calc(18px + env(safe-area-inset-bottom))}
 @media(prefers-reduced-motion:no-preference){.bar{transition:width .3s}}
@@ -529,20 +527,19 @@ function confirmQ(id,bulk){const i=queue.findIndex(x=>x.id===id);if(i<0)return;c
   const mp=matchPrev(q.m,q.c,q.a,q.merch);if(mp)removeItem(mp.id);
   putItem({id:uid(),m:q.m,c:q.c,a:q.a,d:mp?mp.d:q.merch,g:q.g});queue.splice(i,1)}
 
-/* ---------- proiezione: tasso composto annuo per categoria sugli anni base ---------- */
-function pjRates(a,b){const T={};for(const it of items()){if(it.pj||it.uso)continue;const y=+it.m.slice(0,4);if(y<a||y>b)continue;((T[it.c]??={})[y]??=0);T[it.c][y]+=it.a}
-  const g={},note={};for(const c in T){const t0=T[c][a]||0,t1=T[c][b]||0;let r=0;
-    if(t0>0&&t1>0){r=Math.pow(t1/t0,1/(b-a))-1;if(r>.15){note[c]='crescita molto alta ('+(r*100).toFixed(1).replace('.',',')+'%), limitata al 15%';r=.15}else if(r<-.15){note[c]='calo molto forte, limitato al −15%';r=-.15}}
-    else note[c]=t1>0?'presente solo negli ultimi anni: importi costanti':'assente nel '+b;g[c]=r}
-  const base=items().filter(it=>!it.pj&&!it.uso&&it.p&&it.m.slice(0,4)===String(b));const bt={};for(const it of base)bt[it.c]=(bt[it.c]||0)+it.a;return{g,note,base,bt}}
+/* ---------- prolunga: copia le voci dell'anno di riferimento negli anni successivi, con importi decisi da Mirko ---------- */
+function pjGroups(b){const G={};for(const it of items()){if(it.pj||it.uso||!it.p||it.m.slice(0,4)!==String(b))continue;const d=(it.d||CN[it.c]||'').trim(),k=it.c+'|'+d.toLowerCase();
+    const g=(G[k]??={k,c:it.c,d,its:[],tot:0});g.its.push(it);g.tot+=it.a}
+  const out=Object.values(G);for(const g of out){const a=g.its.map(i=>i.a);g.uni=a.every(v=>Math.abs(v-a[0])<.005);g.one=a[0];g.n=new Set(g.its.map(i=>i.m)).size}
+  const ord=Object.fromEntries(CATS.map((c,i)=>[c[0],i]));return out.sort((x,y)=>(ord[x.c]-ord[y.c])||x.d.localeCompare(y.d))}
 function pjClear(resetEnd){const touched=new Set();for(const y in years){const n=years[y].length;years[y]=years[y].filter(i=>!i.pj);if(years[y].length!==n)touched.add(y)}
   if(resetEnd&&cfg.pj){cfg.meseFinale=cfg.pj.prevEnd;delete cfg.pj;saveCfg()}touched.forEach(y=>saveYear(y));return touched}
-function pjApply(a,b,y,R){const prevEnd=cfg.pj?cfg.pj.prevEnd:cfg.meseFinale;const touched=pjClear(false);
+function pjApply(b,y,groups,sc){const prevEnd=cfg.pj?cfg.pj.prevEnd:cfg.meseFinale;const touched=pjClear(false);
   const own=new Set(items().map(i=>i.m+'|'+i.c));let n=0;
-  for(let Y=b+1;Y<=y;Y++){const k=Y-b;for(const it of R.base){const mm=it.m.slice(4),m=Y+mm;if(own.has(m+'|'+it.c))continue;
-      const sf=R.sc?.[it.c]??1;if(!(sf>0))continue;const amt=Math.round(it.a*sf*Math.pow(1+(R.g[it.c]||0),k)*100)/100;let g=it.g?Y+it.g.slice(4):undefined;if(g&&g.endsWith('-02-29')&&!(Y%4===0&&(Y%100!==0||Y%400===0)))g=Y+'-02-28';
-      const o={id:uid(),m,c:it.c,a:amt,d:it.d,p:1,pj:1};if(g)o.g=g;(years[String(Y)]??=[]).push(o);touched.add(String(Y));n++}}
-  cfg.pj={a,b,y,prevEnd};if(cfg.meseFinale<y+'-12')cfg.meseFinale=y+'-12';saveCfg();[...touched].sort().forEach(Y=>saveYear(Y));return n}
+  for(let Y=b+1;Y<=y;Y++)for(const g of groups){const f=sc[g.k];if(!(f>0))continue;for(const it of g.its){const m=Y+it.m.slice(4);if(own.has(m+'|'+it.c))continue;
+      let gd=it.g?Y+it.g.slice(4):undefined;if(gd&&gd.endsWith('-02-29')&&!(Y%4===0&&(Y%100!==0||Y%400===0)))gd=Y+'-02-28';
+      const o={id:uid(),m,c:it.c,a:Math.round(it.a*f*100)/100,d:it.d,p:1,pj:1};if(gd)o.g=gd;(years[String(Y)]??=[]).push(o);touched.add(String(Y));n++}}
+  cfg.pj={b,y,prevEnd};if(cfg.meseFinale<y+'-12')cfg.meseFinale=y+'-12';saveCfg();[...touched].sort().forEach(Y=>saveYear(Y));return n}
 
 /* ---------- Impostazioni ---------- */
 function renderImpost(){
@@ -560,10 +557,10 @@ function renderImpost(){
    <div class="card"><h2>Regole esercente → categoria <span class="note">(${rules().length})</span></h2>
    <form id="rf" class="form"><div><label for="rk">Parola nel nome esercente</label><input id="rk" placeholder="es. tigros"></div><div><label for="rc">Categoria</label><select id="rc">${catOpts('spesa',true)}</select></div><button type="submit">Aggiungi regola</button></form>
    <ul class="list" style="max-height:300px;overflow:auto">${rules().map((r,i)=>`<li><span class="d">${esc(r[0].trim())}<small>${esc(CN[r[1]]||r[1])}</small></span><span></span><span class="acts"><button type="button" class="sm" data-rd="${i}">Togli</button></span></li>`).join('')}</ul></div></div>
-   <div class="card" style="margin-top:20px"><h2>Proiezione sul lungo periodo</h2>
-   <p class="note" style="margin-top:0">Prolunga le previsioni oltre l'ultimo mese seguendo l'andamento degli anni base: per ogni categoria calcola la crescita media annua (tasso composto tra il primo e l'ultimo anno base) e la applica alle voci dell'ultimo anno base. Tutto avviene sul telefono. I mesi che hanno già voci tue per quella categoria non vengono toccati.</p>
-   <form id="pjf" class="form"><div><label for="pja">Anni base: dal</label><input id="pja" type="number" inputmode="numeric" value="${(cfg.pj?.a)||(+cfg.meseFinale.slice(0,4)-3)}"></div><div><label for="pjb">al</label><input id="pjb" type="number" inputmode="numeric" value="${(cfg.pj?.b)||(+cfg.meseFinale.slice(0,4))}"></div><div><label for="pjy">Proietta fino al</label><input id="pjy" type="number" inputmode="numeric" value="${(cfg.pj?.y)||2060}"></div><button type="submit">Calcola anteprima</button></form>
-   <div id="pjo"></div>${cfg.pj?`<p class="note">Proiezione attiva: anni base ${cfg.pj.a}–${cfg.pj.b}, fino al ${cfg.pj.y}.</p><div class="acts" style="justify-content:flex-start"><button type="button" id="pjx">Togli la proiezione</button></div>`:''}</div>
+   <div class="card" style="margin-top:20px"><h2>Prolunga le previsioni</h2>
+   <p class="note" style="margin-top:0">Copia le voci di un anno negli anni successivi. Ti mostro ogni voce con il suo importo: lasciala così o cambiala. I mesi che hanno già voci tue per quella categoria non vengono toccati.</p>
+   <form id="pjf" class="form"><div><label for="pjb">Anno di riferimento</label><input id="pjb" type="number" inputmode="numeric" value="${(cfg.pj?.b)||(+cfg.meseFinale.slice(0,4))}"></div><div><label for="pjy">Prolunga fino al</label><input id="pjy" type="number" inputmode="numeric" value="${(cfg.pj?.y)||(+cfg.meseFinale.slice(0,4)+10)}"></div><button type="submit">Mostra le voci</button></form>
+   <div id="pjo"></div>${cfg.pj?`<p class="note">Prolungamento attivo: voci del ${cfg.pj.b} copiate fino al ${cfg.pj.y}.</p><div class="acts" style="justify-content:flex-start"><button type="button" id="pjx">Togli il prolungamento</button></div>`:''}</div>
    <div class="card" style="margin-top:20px"><h2>Copia di sicurezza</h2><div class="acts" style="justify-content:flex-start"><button type="button" id="bj">Scarica backup (JSON)</button><button type="button" id="bc">Scarica movimenti (CSV)</button><label class="btn" for="bf" style="display:inline-flex;align-items:center;color:var(--ink)">Ripristina da backup</label><input type="file" id="bf" accept=".json,application/json" hidden></div>
    <p class="note" id="bnote">I dati sono salvati nel tuo foglio Google e si vedono uguali da computer e telefono. Scarica ogni tanto un backup.</p></div>`;
   $('sf').onsubmit=e=>{e.preventDefault();const s=num($('si').value),a=$('smi').value,b=$('smf').value;if(isNaN(s)||!a||!b||a>b)return;
@@ -571,18 +568,17 @@ function renderImpost(){
       new Set(Object.keys(years)).forEach(y=>{if(y>cfg.meseFinale.slice(0,4)||y===b.slice(0,4))saveYear(y)})}
     Object.assign(cfg,{saldoIniziale:s,meseIniziale:a,meseFinale:b,saldoData:$('sdt').value||cfg.saldoData});saveCfg();toast('Impostazioni salvate');render()};
   $('shx').onclick=()=>{if(!confirm('Scollegare questo dispositivo dal foglio? I dati restano nel foglio.'))return;localStorage.removeItem(LS.url);localStorage.removeItem(LS.key);localStorage.removeItem(LS.cache);location.reload()};
-  $('pjf').onsubmit=e=>{e.preventDefault();const a=+$('pja').value,b=+$('pjb').value,y=+$('pjy').value;
-    if(!(a>=2000&&b>a&&y>b&&y<=2100)){$('pjo').innerHTML='<p class="note">Controlla gli anni: servono almeno due anni base e un anno finale successivo.</p>';return}
-    const R=pjRates(a,b);if(!R.base.length){$('pjo').innerHTML='<p class="note">Nell\'anno '+b+' non ci sono voci da proiettare.</p>';return}
-    const cs=CATS.filter(c=>R.bt[c[0]]>0);const fx=v=>String(Math.round(v*100)/100).replace('.',',');
-    $('pjo').innerHTML=`<p class="note">Per ogni categoria trovi il totale ${b} e la crescita annua calcolata: lascia così oppure modifica. Totale 0 = la categoria non viene proiettata.</p>
-      <div class="pjt">${cs.map(c=>`<div class="pjr"><div class="pjn">${esc(c[1])}${R.note[c[0]]?`<small>${esc(R.note[c[0]])}</small>`:''}</div>
-      <div><label for="pjv-${c[0]}">Totale ${b} €</label><input id="pjv-${c[0]}" inputmode="decimal" value="${fx(R.bt[c[0]])}" data-orig="${fx(R.bt[c[0]])}"></div>
-      <div><label for="pjg-${c[0]}">Crescita % l'anno</label><input id="pjg-${c[0]}" inputmode="decimal" value="${String(Math.round(R.g[c[0]]*10000)/100).replace('.',',')}" data-orig="${String(Math.round(R.g[c[0]]*10000)/100).replace('.',',')}"></div></div>`).join('')}</div>
-      <p class="note">Le voci del ${b} verranno copiate come previsioni dal ${b+1} al ${y}, riproporzionate al totale indicato e poi aumentate o ridotte ogni anno della percentuale.${cfg.pj?' La proiezione precedente verrà sostituita.':''}</p><p class="note" id="pjerr"></p><button type="button" class="pri" id="pjgo">Applica fino al ${y}</button>`;
-    $('pjgo').onclick=async()=>{const sc={},bad=[];for(const c of cs){const k=c[0],v=num($('pjv-'+k).value),g=num($('pjg-'+k).value);if(isNaN(v)||v<0||isNaN(g)||g<=-100){bad.push(c[1]);continue}sc[k]=v/R.bt[k];R.g[k]=g/100}
-      if(bad.length){$('pjerr').textContent='Controlla i valori di: '+bad.join(', ');return}R.sc=sc;$('pjgo').disabled=true;const n=pjApply(a,b,y,R);toast('Proiezione creata: '+n+' previsioni fino al '+y);render()}};
-  if($('pjx'))$('pjx').onclick=()=>{if(!confirm('Togliere tutte le previsioni create dalla proiezione?'))return;pjClear(true);toast('Proiezione tolta');render()};
+  $('pjf').onsubmit=e=>{e.preventDefault();const b=+$('pjb').value,y=+$('pjy').value;
+    if(!(b>=2000&&y>b&&y<=2100)){$('pjo').innerHTML='<p class="note">Controlla gli anni: l\'anno finale deve venire dopo quello di riferimento.</p>';return}
+    const G=pjGroups(b);if(!G.length){$('pjo').innerHTML='<p class="note">Nel '+b+' non ci sono previsioni da copiare.</p>';return}
+    const fx=v=>String(Math.round(v*100)/100).replace('.',',');
+    $('pjo').innerHTML=`<p class="note">Voci previste nel ${b}. Lascia gli importi così o cambiali: valgono per ogni anno dal ${b+1} al ${y}. Importo 0 = la voce non viene copiata.</p>
+      <ul class="list">${G.map((g,ix)=>`<li style="grid-template-columns:minmax(0,1fr) 8.5em"><span class="d">${esc(g.d)}<small>${esc(CN[g.c])} · ${g.uni?(g.n===12?'ogni mese':g.n+(g.n===1?' mese':' mesi')):'totale dell\'anno, '+g.n+(g.n===1?' mese':' mesi')}</small></span>
+        <span><label for="pjv${ix}" style="font-size:12px">${g.uni?'€ ogni volta':'€ nell\'anno'}</label><input id="pjv${ix}" inputmode="decimal" value="${fx(g.uni?g.one:g.tot)}"></span></li>`).join('')}</ul>
+      ${cfg.pj?'<p class="note">Il prolungamento precedente verrà sostituito.</p>':''}<p class="note" id="pjerr"></p><button type="button" class="pri" id="pjgo">Prolunga fino al ${y}</button>`;
+    $('pjgo').onclick=()=>{const sc={},bad=[];G.forEach((g,ix)=>{const v=num($('pjv'+ix).value);if(isNaN(v)||v<0){bad.push(g.d);return}const ref=g.uni?g.one:g.tot;sc[g.k]=ref>0?v/ref:0});
+      if(bad.length){$('pjerr').textContent='Controlla gli importi di: '+bad.join(', ');return}$('pjgo').disabled=true;const n=pjApply(b,y,G,sc);toast('Fatto: '+n+' previsioni fino al '+y);render()}};
+  if($('pjx'))$('pjx').onclick=()=>{if(!confirm('Togliere tutte le previsioni create dal prolungamento?'))return;pjClear(true);toast('Prolungamento tolto');render()};
   $('sauto').onchange=e=>{cfg.autoAbbina=e.target.checked;saveCfg();render()};
   $('rf').onsubmit=e=>{e.preventDefault();const k=$('rk').value.trim().toLowerCase();if(!k)return;cfg.regole=rules().filter(r=>r[0]!==k);cfg.regole.unshift([k,$('rc').value]);saveCfg();render()};
   $('v-impostazioni').querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{cfg.regole.splice(+b.dataset.rd,1);saveCfg();render()});
