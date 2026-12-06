@@ -557,6 +557,13 @@ function renderImpost(){
    <div class="card"><h2>Regole esercente → categoria <span class="note">(${rules().length})</span></h2>
    <form id="rf" class="form"><div><label for="rk">Parola nel nome esercente</label><input id="rk" placeholder="es. tigros"></div><div><label for="rc">Categoria</label><select id="rc">${catOpts('spesa',true)}</select></div><button type="submit">Aggiungi regola</button></form>
    <ul class="list" style="max-height:300px;overflow:auto">${rules().map((r,i)=>`<li><span class="d">${esc(r[0].trim())}<small>${esc(CN[r[1]]||r[1])}</small></span><span></span><span class="acts"><button type="button" class="sm" data-rd="${i}">Togli</button></span></li>`).join('')}</ul></div></div>
+   <div class="card" style="margin-top:20px"><h2>Suddividi una voce ricorrente</h2>
+   <p class="note" style="margin-top:0">Divide ogni previsione di una categoria (in tutti i mesi e tutti gli anni) in più voci con nome e importo fissi, per esempio un versamento per persona.</p>
+   <form id="spf" class="form" style="grid-template-columns:1fr"><div><label for="spc">Categoria</label><select id="spc">${CATS.filter(c=>c[2]&&c[0]!=='contanti').map(c=>`<option value="${c[0]}">${c[1]}</option>`).join('')}${OUT.filter(c=>!BUD.has(c)).map(c=>`<option value="${c}">${CN[c]}</option>`).join('')}</select></div>
+   <div id="sprows">${[0,1].map(i=>`<div class="form" style="margin-bottom:6px"><div><label for="spd${i}">Nome voce ${i+1}</label><input id="spd${i}" class="spd" autocomplete="off"></div><div><label for="spa${i}">€ al mese</label><input id="spa${i}" class="spa" inputmode="decimal"></div></div>`).join('')}</div>
+   <div class="acts" style="justify-content:flex-start"><button type="button" id="spadd" class="sm">+ Aggiungi voce</button></div>
+   <label class="chk"><input type="checkbox" id="spr"> Dividi anche i movimenti già confermati (in proporzione agli importi, il totale non cambia)</label>
+   <button class="pri" type="submit">Suddividi</button></form><p class="note" id="spm"></p></div>
    <div class="card" style="margin-top:20px"><h2>Prolunga le previsioni</h2>
    <p class="note" style="margin-top:0">Copia le voci di un anno negli anni successivi. Ti mostro ogni voce con il suo importo: lasciala così o cambiala. I mesi che hanno già voci tue per quella categoria non vengono toccati.</p>
    <form id="pjf" class="form"><div><label for="pjb">Anno di riferimento</label><input id="pjb" type="number" inputmode="numeric" value="${(cfg.pj?.b)||(+cfg.meseFinale.slice(0,4))}"></div><div><label for="pjy">Prolunga fino al</label><input id="pjy" type="number" inputmode="numeric" value="${(cfg.pj?.y)||(+cfg.meseFinale.slice(0,4)+10)}"></div><button type="submit">Mostra le voci</button></form>
@@ -568,6 +575,18 @@ function renderImpost(){
       new Set(Object.keys(years)).forEach(y=>{if(y>cfg.meseFinale.slice(0,4)||y===b.slice(0,4))saveYear(y)})}
     Object.assign(cfg,{saldoIniziale:s,meseIniziale:a,meseFinale:b,saldoData:$('sdt').value||cfg.saldoData});saveCfg();toast('Impostazioni salvate');render()};
   $('shx').onclick=()=>{if(!confirm('Scollegare questo dispositivo dal foglio? I dati restano nel foglio.'))return;localStorage.removeItem(LS.url);localStorage.removeItem(LS.key);localStorage.removeItem(LS.cache);location.reload()};
+  $('spadd').onclick=()=>{const i=document.querySelectorAll('.spd').length;$('sprows').insertAdjacentHTML('beforeend',`<div class="form" style="margin-bottom:6px"><div><label for="spd${i}">Nome voce ${i+1}</label><input id="spd${i}" class="spd" autocomplete="off"></div><div><label for="spa${i}">€ al mese</label><input id="spa${i}" class="spa" inputmode="decimal"></div></div>`)};
+  $('spf').onsubmit=e=>{e.preventDefault();const c=$('spc').value,ds=[...document.querySelectorAll('.spd')],as=[...document.querySelectorAll('.spa')];
+    const parts=ds.map((d,i)=>({d:d.value.trim(),a:num(as[i].value)})).filter(x=>x.d||!isNaN(x.a));
+    if(parts.length<2||parts.some(x=>!x.d||!(x.a>0))){$('spm').textContent='Servono almeno due voci, ognuna con nome e importo.';return}
+    const tot=parts.reduce((t,x)=>t+x.a,0),real=$('spr').checked;
+    const tgt=items().filter(i=>i.c===c&&!i.uso&&(i.p||real));if(!tgt.length){$('spm').textContent='Nessuna voce di questa categoria da suddividere.';return}
+    if(!confirm('Suddividere '+tgt.length+' voci di «'+CN[c]+'» in '+parts.length+' voci ciascuna? Prima conviene scaricare un backup.'))return;
+    const touched=new Set();for(const it of tgt){const y=it.m.slice(0,4),arr=years[y],ix=arr.findIndex(x=>x.id===it.id);if(ix<0)continue;
+      let rest=Math.round(it.a*100);const nw=parts.map((x,k)=>{let a;if(it.p)a=Math.round(x.a*100);else if(k===parts.length-1)a=rest;else{a=Math.round(it.a*100*x.a/tot)}rest-=a;
+        const o={...it,id:uid(),d:x.d,a:a/100};delete o.af;return o});
+      arr.splice(ix,1,...nw);touched.add(y)}
+    touched.forEach(y=>saveYear(y));toast('Suddivise '+tgt.length+' voci');render()};
   $('pjf').onsubmit=e=>{e.preventDefault();const b=+$('pjb').value,y=+$('pjy').value;
     if(!(b>=2000&&y>b&&y<=2100)){$('pjo').innerHTML='<p class="note">Controlla gli anni: l\'anno finale deve venire dopo quello di riferimento.</p>';return}
     const G=pjGroups(b);if(!G.length){$('pjo').innerHTML='<p class="note">Nel '+b+' non ci sono previsioni da copiare.</p>';return}
