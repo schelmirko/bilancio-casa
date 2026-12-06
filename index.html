@@ -288,7 +288,7 @@ function renderTop(R){
      <div class="meter"><i style="width:${P?Math.min(100,(U+D)/P*100).toFixed(0):0}%"></i></div><div class="note">su ${eur(P)}: usati per spesa ed extra <b>${eur(U)}</b>${D?' · versati <b>'+eur(D)+'</b>':''} · <button type="button" class="sm" data-cash="obj" style="min-height:30px;padding:2px 8px">Cambia importo</button></div></div>
      <div class="acts" style="justify-content:stretch;margin-bottom:8px"><button type="button" class="pri" data-cash="vers" style="flex:1"${left>0?'':' disabled'}>Ho versato</button></div>
      ${rec.length?`<ul class="up">${rec.map(i=>`<li data-ed="${esc(i.id)}" style="cursor:pointer"><span>${esc(i.g?dd(i):'')}</span><span>${esc(i.d||(i.uso?'Spesa in contanti':'Versamento'))}${i.cash?' <small class="note">('+esc(CN[i.c])+')</small>':''}</span><span class="num">${i.uso||i.cash?'':'+'}${eur(i.a)}</span></li>`).join('')}</ul>`:'<p class="note">Nessun movimento ancora.</p>'}</div>`};
-  const budHtml=cashCard()+bud('spesa')+bud('extra')+['regali','ferie'].map(k=>c.cats[k].p>0||c.cats[k].a>0?bud(k):'').join('');
+  const opt=k=>c.cats[k].p>0||c.cats[k].a>0?bud(k):'';const budHtml=bud('spesa')+bud('extra')+opt('regali')+cashCard()+opt('ferie');
   const sa=saldoOggi();
   $('glance').innerHTML=`<div class="card"><h3>Saldo attuale del conto · oggi</h3><div class="big ${sa<0?'neg':''}">${eurS(sa)}</div>
     <p class="note" style="margin:4px 0 12px">Saldo del ${esc((cfg.saldoData||'').split('-').reverse().join('/'))} più i movimenti reali registrati fino a oggi: dovrebbe coincidere con l'app della carta.</p>
