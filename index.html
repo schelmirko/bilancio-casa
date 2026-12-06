@@ -535,6 +535,15 @@ function show(v){view=VIEWS.includes(v)?v:'home';
   $('home').hidden=view!=='home';document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!=='v-'+view);
   render();scrollTo({top:0});const on=document.querySelector('#tabs a.on');on&&on.scrollIntoView({inline:'nearest',block:'nearest'})}
 function route(){const h=location.hash.slice(1);if((h==='spesa'||h==='extra')&&cfg){show('home');if(!$('dlg').open)quickAdd(h);return}show(h)}
+/* scorrimento col dito: destra/sinistra cambia scheda (nell'ordine della barra in alto) */
+(()=>{let x0=null,y0=0,t0=0;
+  const skip=el=>el.closest('input,textarea,select,dialog,nav.tabs,.scroll,table,.meter');
+  document.addEventListener('touchstart',e=>{if(e.touches.length!==1||skip(e.target)||$('dlg').open){x0=null;return}x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now()},{passive:true});
+  document.addEventListener('touchend',e=>{if(x0===null||!cfg)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;
+    if(Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*1.8||Date.now()-t0>700)return;
+    const tabs=[...document.querySelectorAll('#tabs a')].map(a=>a.dataset.v),i=tabs.indexOf(view),j=i+(dx<0?1:-1);if(i<0||j<0||j>=tabs.length)return;
+    setHash(tabs[j]);show(tabs[j]);const m=document.querySelector(tabs[j]==='home'?'#home':'#mainb');if(m&&m.animate)m.animate([{transform:`translateX(${dx<0?40:-40}px)`,opacity:.4},{transform:'none',opacity:1}],{duration:180,easing:'ease-out'})},{passive:true});
+})();
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||a.dataset.m)return;const v=a.getAttribute('href').slice(1);if(!VIEWS.includes(v))return;e.preventDefault();if(location.hash!=='#'+v)setHash(v);show(v)});
 window.addEventListener('hashchange',route);
 $('v-registro').addEventListener('click',e=>{const a=e.target.closest('a[data-m]');if(a){e.preventDefault();sel=a.dataset.m;go('mese')}});
