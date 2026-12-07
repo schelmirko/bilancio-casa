@@ -741,11 +741,13 @@ function migrCash(){if(!cfg||cfg.cash2)return;const touched=new Set();put('backu
     if(ch){out.forEach(o=>{if(o.p===undefined)delete o.p});years[y]=out;touched.add(y)}}
   cfg.cash2=1;saveCfg();touched.forEach(y=>saveYear(y))}
 /* scadenze: affitto non pagato dopo il 10, condominio da pagare entro il 20 (solo nei mesi in cui sono previsti) */
-const SCAD=[{c:'affitto',g:10,pre:0},{c:'condominio',g:20,pre:7}];
-function scadenze(){const out=[],day=+TODAY.slice(8);for(const s of SCAD){const its=items().filter(i=>i.m===CUR&&i.c===s.c);if(!its.some(i=>i.p))continue;
-    const tot=its.filter(i=>i.p).reduce((t,i)=>t+i.a,0);
-    if(day>s.g)out.push({c:s.c,late:1,k:s.c+'-late',t:CN[s.c]+' non ancora pagato: la scadenza era il '+s.g+' '+MESIL[+CUR.slice(5)-1].toLowerCase()+' ('+eur(tot)+').'});
-    else if(day>=s.g-s.pre&&s.pre)out.push({c:s.c,k:s.c+'-pre',t:'Promemoria: '+CN[s.c].toLowerCase()+' da pagare entro il '+s.g+' '+MESIL[+CUR.slice(5)-1].toLowerCase()+' ('+eur(tot)+').'})}
+const SCAD=[{c:'affitto',g:15,pre:5},{c:'condominio',g:0,pre:10}];/* g: giorno di scadenza (0 = fine mese), pre: giorni di promemoria prima */
+function scadenze(){const out=[],day=+TODAY.slice(8),[Y,M]=CUR.split('-').map(Number),last=new Date(Y,M,0).getDate(),mn=m=>MESIL[+m.slice(5)-1].toLowerCase(),PM=addM(CUR,-1);
+  for(const s of SCAD){const g=s.g||last,its=items().filter(i=>i.m===CUR&&i.c===s.c&&i.p),tot=its.reduce((t,i)=>t+i.a,0),gl=s.g?'il '+g+' '+mn(CUR):'fine '+mn(CUR);
+    const old=items().filter(i=>i.m===PM&&i.c===s.c&&i.p);if(old.length&&PM>=cfg.meseIniziale)out.push({c:s.c,late:1,k:s.c+'-old',t:CN[s.c]+' di '+mn(PM)+' risulta ancora da pagare ('+eur(old.reduce((t,i)=>t+i.a,0))+').'});
+    if(!its.length)continue;
+    if(day>g)out.push({c:s.c,late:1,k:s.c+'-late',t:CN[s.c]+' non ancora pagato: la scadenza era '+gl+' ('+eur(tot)+').'});
+    else if(day>=g-s.pre)out.push({c:s.c,k:s.c+'-pre',t:'Promemoria: '+CN[s.c].toLowerCase()+' da pagare entro '+gl+' ('+eur(tot)+')'+(g-day===0?', scade oggi!':g-day===1?', manca 1 giorno.':', mancano '+(g-day)+' giorni.')})}
   return out}
 function notifScad(force){if(!('Notification' in window)||Notification.permission!=='granted')return;for(const x of scadenze()){const k='bil-n-'+x.k+'-'+TODAY;if(!force&&localStorage.getItem(k))continue;localStorage.setItem(k,'1');
     navigator.serviceWorker?.ready.then(r=>r.showNotification('Lo Scrigno del Focolare',{body:x.t,icon:'icon-192.png',badge:'icon-192.png',tag:x.k})).catch(()=>{try{new Notification('Lo Scrigno del Focolare',{body:x.t,icon:'icon-192.png'})}catch{}})}}
