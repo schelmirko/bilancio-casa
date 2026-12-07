@@ -162,6 +162,11 @@ tr.cur td{background:rgb(255 209 0/.08)}
 .toast{background:linear-gradient(180deg,#14204a,#080c1c);color:#f2e3b8;border:2px solid #c99a2e}
 a{color:#ffd100}
 .foot{color:#8a7a55;font-family:Cinzel,Georgia,serif;letter-spacing:.04em}
+.toast{width:min(560px,94vw);max-width:94vw;justify-content:space-between;gap:12px;padding:14px 14px 14px 18px;border:2px solid #ffd100;border-radius:10px;font-size:17px;font-weight:700;color:#fff3d0;
+ background:linear-gradient(180deg,#1d2c66,#0a1230);box-shadow:0 0 0 2px #000,0 0 22px rgb(255 209 0/.45),0 10px 30px rgb(0 0 0/.8);bottom:max(22px,calc(env(safe-area-inset-bottom) + 16px))}
+.toast #tmsg{flex:1;min-width:0}.toast #tmsg::before{content:"✦ ";color:#ffd100}
+.toast button{flex:none;white-space:nowrap;min-height:40px;padding:6px 16px;font-size:15px}
+@media(prefers-reduced-motion:no-preference){.toast{animation:tin .25s ease-out}@keyframes tin{from{transform:translate(-50%,20px);opacity:0}to{transform:translateX(-50%);opacity:1}}}
 [hidden]{display:none!important}
 .foot{text-align:center;color:var(--mut);font-size:13px;padding:18px 12px calc(18px + env(safe-area-inset-bottom))}
 @media(prefers-reduced-motion:no-preference){.bar{transition:width .3s}}
