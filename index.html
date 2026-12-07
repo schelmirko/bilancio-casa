@@ -174,6 +174,7 @@ a{color:#ffd100}
 .q-r{border-color:#0070dd;box-shadow:inset 0 0 0 1px #000,inset 0 0 8px rgb(0 0 0/.9),0 0 6px rgb(0 112 221/.45)}
 .q-e{border-color:#a335ee;box-shadow:inset 0 0 0 1px #000,inset 0 0 8px rgb(0 0 0/.9),0 0 6px rgb(163 53 238/.45)}
 .q-l{border-color:#ff8000;box-shadow:inset 0 0 0 1px #000,inset 0 0 8px rgb(0 0 0/.9),0 0 6px rgb(255 128 0/.45)}
+.alr{border-color:#ff8000;margin-bottom:14px}.alr p{display:flex;gap:10px;align-items:center;margin:0 0 8px;font-weight:600;color:#ffd38a}.alr p.late{color:#ff8a7a}.alr .ico{margin-right:0}
 [hidden]{display:none!important}
 .foot{text-align:center;color:var(--mut);font-size:13px;padding:18px 12px calc(18px + env(safe-area-inset-bottom))}
 @media(prefers-reduced-motion:no-preference){.bar{transition:width .3s}}
@@ -304,13 +305,15 @@ function renderTop(R){
      ${rec.length?`<ul class="up">${rec.slice(0,4).map(i=>`<li data-ed="${esc(i.id)}" style="cursor:pointer"><span>${esc(i.g?dd(i):'')}</span><span>${esc(i.d||CN[i.c])}${i.pre?' <small class="note">('+esc(CN[i.c])+')</small>':''}</span><span class="num">${i.c==='prelievo'&&!i.rv&&!i.uo?'+':'−'}${eur(i.a)}</span></li>`).join('')}</ul>${rec.length>4?`<button type="button" class="sm" data-allm="prelievo" style="margin-top:6px">Vedi tutti (${rec.length}) nel Mese ›</button>`:''}`:''}</div>`};
   const budHtml=bud('spesa')+bud('extra')+opt('regali')+preCard()+opt('ferie');
   const sa=saldoOggi();
-  $('glance').innerHTML=`<div class="card"><h3>Saldo attuale del conto · oggi</h3><div class="big ${sa<0?'neg':''}">${eurS(sa)}</div>
+  const al=scadenze();
+  $('glance').innerHTML=`${al.length?`<div class="card alr">${al.map(x=>`<p class="${x.late?'late':''}">${ic(x.c)}<span>${esc(x.t)}</span></p>`).join('')}${'Notification' in window&&Notification.permission==='default'?'<button type="button" class="sm" id="nperm">Ricevi questi avvisi anche come notifica</button>':''}</div>`:''}<div class="card"><h3>Saldo attuale del conto · oggi</h3><div class="big ${sa<0?'neg':''}">${eurS(sa)}</div>
     <p class="note" style="margin:4px 0 12px">Saldo del ${esc((cfg.saldoData||'').split('-').reverse().join('/'))} più i movimenti reali registrati fino a oggi: dovrebbe coincidere con l'app della carta.</p>
     <h3>${mLab(c.m)} · saldo previsto a fine mese</h3><div class="big ${c.fin<0?'neg':''}" style="font-size:clamp(28px,4vw,38px)">${eurS(c.fin)}</div>
     <p class="note" style="margin:8px 0 10px">Devono ancora entrare <b class="pos">${eurS0(inN)}</b> e uscire <b class="neg">${eurS0(outN)}</b>.</p>
     <details><summary style="cursor:pointer;min-height:32px">Pagamenti fissi ancora da fare (${pend.length})</summary>${pend.length?`<ul class="up">${pend.map(i=>`<li><span>${esc(dd(i))}</span><span>${esc(i.d||CN[i.c])}</span><span class="num ${isIn(i)?'pos':''}">${isIn(i)?'+':'−'}${eur(i.a)}</span></li>`).join('')}</ul>`:'<p class="note">Tutto pagato e confermato.</p>'}</details>
     <p style="margin:10px 0 0"><a href="#notifiche">Notifiche da confermare${queue.length?' <span class="badge">'+queue.length+'</span>':''}</a></p></div>${budHtml}`;
   $('glance').querySelectorAll('[data-qa]').forEach(b=>b.onclick=()=>quickAdd(b.dataset.qa));
+  $('nperm')&&($('nperm').onclick=()=>Notification.requestPermission().then(()=>{notifScad(true);render()}));
   $('glance').querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>preAdd(b.dataset.pre,c.m));
   $('glance').querySelectorAll('[data-cash]').forEach(b=>b.onclick=()=>{const k=b.dataset.cash,ob=items().find(i=>i.c==='contanti'&&i.p&&i.m===c.m);if(k==='obj'){if(ob)editDialog(ob,false);return}cashAdd(k,c.m)});
   $('glance').querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{const k=b.dataset.bg,it=items().find(i=>i.p&&i.c===k&&i.m===c.m);if(it)editDialog(it,false);else quickAdd(k,c.m===CUR?TODAY:c.m+'-01',true)});
@@ -737,7 +740,16 @@ function migrCash(){if(!cfg||cfg.cash2)return;const touched=new Set();put('backu
       const f=i.m<CUR?0:i.m===CUR?Math.max(0,Math.round(left[i.m]*100)/100):i.a;if(f>0)out.push({...i,c:'prelievo',rv:1,p:1,a:f,d:'Versamento contanti previsto'})}
     if(ch){out.forEach(o=>{if(o.p===undefined)delete o.p});years[y]=out;touched.add(y)}}
   cfg.cash2=1;saveCfg();touched.forEach(y=>saveYear(y))}
-function boot(){if(!cfg){showEmpty();return}if(!loaded){loaded=true;$('status').innerHTML='';route();setTimeout(autoFissi,300)}else if(!$('dlg').open)render()}
+/* scadenze: affitto non pagato dopo il 10, condominio da pagare entro il 20 (solo nei mesi in cui sono previsti) */
+const SCAD=[{c:'affitto',g:10,pre:0},{c:'condominio',g:20,pre:7}];
+function scadenze(){const out=[],day=+TODAY.slice(8);for(const s of SCAD){const its=items().filter(i=>i.m===CUR&&i.c===s.c);if(!its.some(i=>i.p))continue;
+    const tot=its.filter(i=>i.p).reduce((t,i)=>t+i.a,0);
+    if(day>s.g)out.push({c:s.c,late:1,k:s.c+'-late',t:CN[s.c]+' non ancora pagato: la scadenza era il '+s.g+' '+MESIL[+CUR.slice(5)-1].toLowerCase()+' ('+eur(tot)+').'});
+    else if(day>=s.g-s.pre&&s.pre)out.push({c:s.c,k:s.c+'-pre',t:'Promemoria: '+CN[s.c].toLowerCase()+' da pagare entro il '+s.g+' '+MESIL[+CUR.slice(5)-1].toLowerCase()+' ('+eur(tot)+').'})}
+  return out}
+function notifScad(force){if(!('Notification' in window)||Notification.permission!=='granted')return;for(const x of scadenze()){const k='bil-n-'+x.k+'-'+TODAY;if(!force&&localStorage.getItem(k))continue;localStorage.setItem(k,'1');
+    navigator.serviceWorker?.ready.then(r=>r.showNotification('Lo Scrigno del Focolare',{body:x.t,icon:'icon-192.png',badge:'icon-192.png',tag:x.k})).catch(()=>{try{new Notification('Lo Scrigno del Focolare',{body:x.t,icon:'icon-192.png'})}catch{}})}}
+function boot(){if(!cfg){showEmpty();return}if(!loaded){loaded=true;$('status').innerHTML='';route();setTimeout(autoFissi,300);setTimeout(()=>notifScad(false),1500)}else if(!$('dlg').open)render()}
 let refreshing=false;
 async function refresh(force){if(refreshing||pending>0||(!force&&$('dlg').open))return;refreshing=true;
   try{const j=await apiGet();if(pending>0)return;docs=j.dati||{};notifRows=j.notifiche||[];saveCache();applyDocs();if(cfg&&!cfg.cash2)migrCash();boot();if(!force)syncSheet(false);if(!loaded&&!cfg)return}
