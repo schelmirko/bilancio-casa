@@ -748,6 +748,15 @@ function scadenze(){const out=[],day=+TODAY.slice(8),[Y,M]=CUR.split('-').map(Nu
     if(!its.length)continue;
     if(day>g)out.push({c:s.c,late:1,k:s.c+'-late',t:CN[s.c]+' non ancora pagato: la scadenza era '+gl+' ('+eur(tot)+').'});
     else if(day>=g-s.pre)out.push({c:s.c,k:s.c+'-pre',t:'Promemoria: '+CN[s.c].toLowerCase()+' da pagare entro '+gl+' ('+eur(tot)+')'+(g-day===0?', scade oggi!':g-day===1?', manca 1 giorno.':', mancano '+(g-day)+' giorni.')})}
+  /* altre spese previste non automatiche: in scadenza nei prossimi 3 giorni, passate e non confermate, senza data negli ultimi 7 giorni del mese, mesi precedenti non confermati */
+  const FX=cfg.fissi||FIXD,auto=i=>i.c==='abbonamenti'&&FX[i.d],skip=new Set(['affitto','condominio','prelievo','contanti']);
+  const cand=items().filter(i=>i.p&&!BUD.has(i.c)&&!INC.has(i.c)&&!skip.has(i.c)&&!auto(i)&&i.m>=cfg.meseIniziale&&i.m<=CUR);
+  const nm=i=>(i.d||CN[i.c])+' '+eur(i.a),dg=g=>+g.slice(8)+' '+MESI[+g.slice(5,7)-1];
+  const old=cand.filter(i=>i.m<CUR),late=cand.filter(i=>i.m===CUR&&i.g&&i.g<TODAY),soon=cand.filter(i=>i.m===CUR&&i.g&&i.g>=TODAY&&(new Date(i.g)-new Date(TODAY))/864e5<=3),nod=cand.filter(i=>i.m===CUR&&!i.g&&day>=last-7);
+  if(late.length)out.push({c:late[0].c,late:1,k:'gen-late',t:'Previste e non ancora confermate: '+late.map(i=>nm(i)+' ('+dg(i.g)+')').join(', ')+'. Se le hai pagate, premi Conferma.'});
+  if(old.length)out.push({c:old[0].c,late:1,k:'gen-old',t:old.length+(old.length===1?' spesa prevista':' spese previste')+' dei mesi scorsi ancora da confermare: '+old.slice(0,4).map(i=>nm(i)+' ('+mShort(i.m)+')').join(', ')+(old.length>4?'…':'')+'.'});
+  if(soon.length)out.push({c:soon[0].c,k:'gen-soon',t:'In arrivo: '+soon.map(i=>nm(i)+(i.g===TODAY?' (oggi)':' ('+dg(i.g)+')')).join(', ')+'.'});
+  if(nod.length)out.push({c:nod[0].c,k:'gen-nod',t:'Da pagare entro fine mese: '+nod.map(nm).join(', ')+'.'});
   return out}
 function notifScad(force){if(!('Notification' in window)||Notification.permission!=='granted')return;for(const x of scadenze()){const k='bil-n-'+x.k+'-'+TODAY;if(!force&&localStorage.getItem(k))continue;localStorage.setItem(k,'1');
     navigator.serviceWorker?.ready.then(r=>r.showNotification('Lo Scrigno del Focolare',{body:x.t,icon:'icon-192.png',badge:'icon-192.png',tag:x.k})).catch(()=>{try{new Notification('Lo Scrigno del Focolare',{body:x.t,icon:'icon-192.png'})}catch{}})}}
