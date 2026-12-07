@@ -686,6 +686,8 @@ $('privb').onclick=()=>setPriv(!PRIV);setPriv(PRIV);
 })();
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||a.dataset.m)return;const v=a.getAttribute('href').slice(1);if(!VIEWS.includes(v))return;e.preventDefault();if(a.closest('#tabs'))mFilt='';if(location.hash!=='#'+v)setHash(v);show(v)});
 window.addEventListener('hashchange',route);
+/* tocco fuori dalla finestra = annulla */
+$('dlg').addEventListener('click',e=>{const d=$('dlg');if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close('x')});
 $('v-registro').addEventListener('click',e=>{const a=e.target.closest('a[data-m]');if(a){e.preventDefault();sel=a.dataset.m;go('mese')}});
 function render(){if(!cfg)return;const R=compute();renderTop(R);$('qn').hidden=!queue.length;$('qn').textContent=queue.length;
   if(view==='mese')renderMese(R);else if(view==='registro')renderRegistro(R);else if(view==='anni')renderAnni(R);else if(view==='analisi')renderAnalisi(R);else if(view==='notifiche')renderNotifiche();else if(view==='cestino')renderCestino();else if(view==='impostazioni')renderImpost()}
