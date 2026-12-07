@@ -199,12 +199,12 @@ a{color:#ffd100}
 const CATS=[
  ['versamento','Versamento conto comune',1],['aggiuntivo','Versamenti aggiuntivi',1],['contanti','Contanti da versare',1],
  ['affitto','Affitto',0],['tari','Tari',0],['utenze','Utenze (luce e gas)',0],['spesa','Spesa',0],['extra','Extra',0],
- ['abbonamenti','Abbonamenti',0],['altro','Altro',0],['carta','Spese gestione carta',0],['ferie','Ferie',0],['condominio','Condominio',0],['regali','Regali',0]];
+ ['abbonamenti','Abbonamenti',0],['altro','Altro',0],['carta','Spese gestione carta',0],['prelievo','Prelievi contanti',0],['ferie','Ferie',0],['condominio','Condominio',0],['regali','Regali',0]];
 const CN=Object.fromEntries(CATS.map(c=>[c[0],c[1]])),INC=new Set(CATS.filter(c=>c[2]).map(c=>c[0])),OUT=CATS.filter(c=>!c[2]).map(c=>c[0]);
 const BUD=new Set(['spesa','extra','regali','ferie']);/* categorie a budget: il reale sostituisce la previsione del mese */
 const MESI=['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];
 const MESIL=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
-const DEF_RULES=[['esselunga','spesa'],['coop','spesa'],['conad','spesa'],['lidl','spesa'],['carrefour','spesa'],['eurospin','spesa'],['aldi','spesa'],['pam','spesa'],['penny','spesa'],['tigros','spesa'],['iper','spesa'],['bennet','spesa'],['despar','spesa'],['famila','spesa'],['md ','spesa'],['unes','spesa'],['ristorante','extra'],['pizzeria','extra'],['trattoria','extra'],['bar ','extra'],['mcdonald','extra'],['deliveroo','extra'],['glovo','extra'],['just eat','extra'],['amazon','extra'],['ikea','extra'],['netflix','abbonamenti'],['spotify','abbonamenti'],['disney','abbonamenti']];
+const DEF_RULES=[['esselunga','spesa'],['coop','spesa'],['conad','spesa'],['lidl','spesa'],['carrefour','spesa'],['eurospin','spesa'],['aldi','spesa'],['pam','spesa'],['penny','spesa'],['tigros','spesa'],['iper','spesa'],['bennet','spesa'],['despar','spesa'],['famila','spesa'],['md ','spesa'],['unes','spesa'],['ristorante','extra'],['pizzeria','extra'],['trattoria','extra'],['bar ','extra'],['mcdonald','extra'],['deliveroo','extra'],['glovo','extra'],['just eat','extra'],['amazon','extra'],['ikea','extra'],['netflix','abbonamenti'],['spotify','abbonamenti'],['disney','abbonamenti'],['prelievo','prelievo'],['prelevamento','prelievo'],['atm','prelievo'],['bancomat','prelievo']];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let PRIV=localStorage.getItem('bil-priv')==='1';
@@ -225,13 +225,13 @@ const items=()=>Object.values(years).flat();
 /* ---------- calcolo ---------- */
 function months(){const out=[];if(!cfg)return out;let m=cfg.meseIniziale;while(m<=cfg.meseFinale){out.push(m);m=addM(m,1)}return out}
 function compute(){
-  const by={};for(const it of items()){const o=((by[it.m]??={})[it.c]??={a:0,p:0,n:0,x:0,u:0,cs:0});if(it.cash&&!it.p)o.cs+=it.a;if(it.uso){o.u+=it.a;o.n++;continue}/* uso: contanti spesi per casa invece di versarli */o[it.p?'p':'a']+=it.a;o.n++;if(it.x&&!it.p)o.x+=it.a}/* x: già pagato prima dell'inizio, conta nel budget ma non nel saldo */
+  const by={};for(const it of items()){const o=((by[it.m]??={})[it.c]??={a:0,p:0,n:0,x:0,u:0,cs:0,pr:0});if(it.cash&&!it.p)o.cs+=it.a;if(it.pre&&!it.p)o.pr+=it.a;if(it.rv){o.a-=it.a;o.n++;continue}/* rv: contanti prelevati e riversati sul conto */if(it.uso){o.u+=it.a;o.n++;continue}/* uso: contanti spesi per casa invece di versarli */o[it.p?'p':'a']+=it.a;o.n++;if(it.x&&!it.p)o.x+=it.a}/* x: già pagato prima dell'inizio, conta nel budget ma non nel saldo */
   let bal=+cfg.saldoIniziale||0;const res=[];
   for(const m of months()){
     const cats={};let ent=0,usc=0,unconf=0;
     for(const [c] of CATS){const x=by[m]?.[c];if(!x){cats[c]={v:0,a:0,p:0};continue}
       let v,u;if(c==='contanti'){const cu=x.u+Object.values(by[m]).reduce((t,o)=>t+(o.cs||0),0);v=m<CUR?x.a:x.a+Math.max(0,x.p-cu-x.a);u=false}else if(BUD.has(c)){v=x.a>0?(m<CUR?x.a:Math.max(x.a,x.p)):x.p;u=m<CUR&&!(x.a>0)&&x.p>0}else{v=x.a+x.p;u=m<CUR&&x.p>0}if(u)unconf++;
-      cats[c]={v,a:x.a,p:x.p,u};INC.has(c)?ent+=v:usc+=Math.max(0,v-x.x-x.cs)}/* cs: pagato coi contanti da versare, non esce dal conto */
+      cats[c]={v,a:x.a,p:x.p,u};INC.has(c)?ent+=v:c==='prelievo'?usc+=v:usc+=Math.max(0,v-x.x-x.cs-x.pr)}/* pr: pagato coi contanti già prelevati, il conto è già sceso al prelievo *//* cs: pagato coi contanti da versare, non esce dal conto */
     const F=cats.ferie;if(F.p>0&&m>=CUR){/* ferie: integra spesa ed extra, lo sforamento di queste scala dal budget ferie */
       const ov=Math.max(0,cats.spesa.a-cats.spesa.p)+Math.max(0,cats.extra.a-cats.extra.p),nv=Math.max(F.a,F.p-ov);usc+=nv-F.v;F.v=nv;F.ov=ov}
     const r={m,ini:bal,ent,usc,cats,unconf};bal+=ent-usc;r.fin=bal;r.real=cfg.saldiReali?.[m];res.push(r)}
@@ -288,7 +288,12 @@ function renderTop(R){
      <div class="meter"><i style="width:${P?Math.min(100,(U+D)/P*100).toFixed(0):0}%"></i></div><div class="note">su ${eur(P)}: spese in contanti <b>${eur(U)}</b>${D?' · versati <b>'+eur(D)+'</b>':''} · <button type="button" class="sm" data-cash="obj" style="min-height:30px;padding:2px 8px">Cambia importo</button></div></div>
      <div class="acts" style="justify-content:stretch;margin-bottom:8px"><button type="button" class="pri" data-cash="vers" style="flex:1"${left>0?'':' disabled'}>Ho versato</button></div>
      ${rec.length?`<ul class="up">${rec.slice(0,4).map(i=>`<li data-ed="${esc(i.id)}" style="cursor:pointer"><span>${esc(i.g?dd(i):'')}</span><span>${esc(i.d||(i.uso?'Spesa in contanti':'Versamento'))}${i.cash?' <small class="note">('+esc(CN[i.c])+')</small>':''}</span><span class="num">${i.uso||i.cash?'':'+'}${eur(i.a)}</span></li>`).join('')}</ul>${rec.length>4?`<button type="button" class="sm" data-allm="contanti" style="margin-top:6px">Vedi tutti (${rec.length}) nel Mese ›</button>`:''}`:'<p class="note">Nessun movimento ancora.</p>'}</div>`};
-  const opt=k=>c.cats[k].p>0||c.cats[k].a>0?bud(k):'';const budHtml=bud('spesa')+bud('extra')+opt('regali')+cashCard()+opt('ferie');
+  const opt=k=>c.cats[k].p>0||c.cats[k].a>0?bud(k):'';const preCard=()=>{const st=preState(c.m);const rec=st.its.sort((a,b)=>(b.g||'').localeCompare(a.g||''));
+    return `<div class="card"><div class="bud"><div><a href="#mese" data-allm="prelievo" style="font-size:20px;color:inherit">Contanti prelevati ›</a><span class="num" style="font-size:20px">${st.tasca>0?'in tasca '+eur0(st.tasca):''}</span></div>
+     <div class="note">${st.Pm||st.Sm||st.Rm?'questo mese: prelevati <b>'+eur(st.Pm)+'</b> · spesi <b>'+eur(st.Sm)+'</b>'+(st.Rm?' · riversati <b>'+eur(st.Rm)+'</b>':''):'Nessun prelievo questo mese.'}</div></div>
+     <div class="acts" style="justify-content:stretch;margin-bottom:8px"><button type="button" class="pri" data-pre="add" style="flex:1">+ Prelievo</button>${st.tasca>0?'<button type="button" data-pre="rv" style="flex:1">Riversa sul conto</button>':''}</div>
+     ${rec.length?`<ul class="up">${rec.slice(0,4).map(i=>`<li data-ed="${esc(i.id)}" style="cursor:pointer"><span>${esc(i.g?dd(i):'')}</span><span>${esc(i.d||CN[i.c])}${i.pre?' <small class="note">('+esc(CN[i.c])+')</small>':''}</span><span class="num">${i.c==='prelievo'?(i.rv?'−':'+'):'−'}${eur(i.a)}</span></li>`).join('')}</ul>${rec.length>4?`<button type="button" class="sm" data-allm="prelievo" style="margin-top:6px">Vedi tutti (${rec.length}) nel Mese ›</button>`:''}`:''}</div>`};
+  const budHtml=bud('spesa')+bud('extra')+opt('regali')+cashCard()+preCard()+opt('ferie');
   const sa=saldoOggi();
   $('glance').innerHTML=`<div class="card"><h3>Saldo attuale del conto · oggi</h3><div class="big ${sa<0?'neg':''}">${eurS(sa)}</div>
     <p class="note" style="margin:4px 0 12px">Saldo del ${esc((cfg.saldoData||'').split('-').reverse().join('/'))} più i movimenti reali registrati fino a oggi: dovrebbe coincidere con l'app della carta.</p>
@@ -297,6 +302,7 @@ function renderTop(R){
     <details><summary style="cursor:pointer;min-height:32px">Pagamenti fissi ancora da fare (${pend.length})</summary>${pend.length?`<ul class="up">${pend.map(i=>`<li><span>${esc(dd(i))}</span><span>${esc(i.d||CN[i.c])}</span><span class="num ${INC.has(i.c)?'pos':''}">${INC.has(i.c)?'+':'−'}${eur(i.a)}</span></li>`).join('')}</ul>`:'<p class="note">Tutto pagato e confermato.</p>'}</details>
     <p style="margin:10px 0 0"><a href="#notifiche">Notifiche da confermare${queue.length?' <span class="badge">'+queue.length+'</span>':''}</a></p></div>${budHtml}`;
   $('glance').querySelectorAll('[data-qa]').forEach(b=>b.onclick=()=>quickAdd(b.dataset.qa));
+  $('glance').querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>preAdd(b.dataset.pre,c.m));
   $('glance').querySelectorAll('[data-cash]').forEach(b=>b.onclick=()=>{const k=b.dataset.cash,ob=items().find(i=>i.c==='contanti'&&i.p&&i.m===c.m);if(k==='obj'){if(ob)editDialog(ob,false);return}cashAdd(k,c.m)});
   $('glance').querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{const k=b.dataset.bg,it=items().find(i=>i.p&&i.c===k&&i.m===c.m);if(it)editDialog(it,false);else quickAdd(k,c.m===CUR?TODAY:c.m+'-01',true)});
   $('glance').querySelectorAll('[data-allm]').forEach(b=>b.onclick=e=>{e.preventDefault();mFilt=b.dataset.allm;sel=c.m;go('mese');scrollTo(0,0)});
@@ -329,7 +335,7 @@ const catOpts=(v,onlyOut)=>CATS.filter(c=>!onlyOut||!c[2]).map(c=>`<option value
 function renderMese(R){
   const r=R.find(x=>x.m===sel)||R[0];if(!r)return;sel=r.m;
   const its=items().filter(i=>i.m===sel).sort((a,b)=>(a.p||0)-(b.p||0)||(b.g||'').localeCompare(a.g||'')||CATS.findIndex(c=>c[0]===a.c)-CATS.findIndex(c=>c[0]===b.c));
-  const inF=i=>!mFilt||(mFilt==='contanti'?(i.c==='contanti'||i.cash||i.uso):i.c===mFilt);const fits=its.filter(inF);
+  const inF=i=>!mFilt||(mFilt==='contanti'?(i.c==='contanti'||i.cash||i.uso):mFilt==='prelievo'?(i.c==='prelievo'||i.pre):i.c===mFilt);const fits=its.filter(inF);
   const pres=CATS.filter(c=>its.some(i=>i.c===c[0]));
   const maxv=Math.max(1,...Object.values(r.cats).map(c=>c.v));
   const line=c=>{const x=r.cats[c];if(!x.v&&!x.p)return'';const cst=c==='contanti'&&x.p>0?cashState(sel):null;const state=cst?'<span class="note">'+eur(cst.P)+' − spese in contanti '+eur(cst.U)+(cst.D?' · versati '+eur(cst.D):'')+(sel>=CUR?' · da versare '+eur(cst.left):'')+'</span>':x.u?'<span class="flag">● da confermare</span>':!BUD.has(c)?(x.a>0&&x.p>0?'<span class="note">di cui '+eur(x.p)+' ancora previsti</span>':x.a>0?'':'<span class="note">previsto</span>'):(x.a>0?(x.p>x.a&&sel>=CUR?'<span class="note">reale '+eur(x.a)+' su '+eur(x.p)+' previsti</span>':''):'<span class="note">previsto</span>');
@@ -364,18 +370,18 @@ function descList(){const f={};for(const i of items()){const d=(i.d||'').trim();
 function quickAdd(pre,dflt,isPrev){pre=typeof pre==='string'?pre:'spesa';dflt=dflt||TODAY;const qc=['spesa','extra','utenze','abbonamenti','carta','altro','regali','ferie','condominio','affitto','tari','versamento','aggiuntivo'];
   $('dform').innerHTML=`<h2 tabindex="-1" autofocus>${pre==='spesa'?'Nuovo scontrino spesa':pre==='extra'?'Nuova spesa extra':'Nuovo movimento'}</h2><label for="qa">Importo €</label><input id="qa" inputmode="decimal" placeholder="0,00" autocomplete="off">
    <p style="margin:12px 0 4px" class="note">Categoria</p><div class="pills">${qc.map((c,i)=>`<label><input type="radio" name="qc" value="${c}"${c===pre?' checked':''}><span>${esc(CN[c].replace(' (luce e gas)','').replace(' conto comune',''))}</span></label>`).join('')}</div>
-   <div class="form" style="margin-top:12px"><div style="grid-column:1/-1"><label for="qd">Descrizione / esercente</label><input id="qd" placeholder="facoltativa" list="dlist" autocomplete="off">${descList()}</div><div><label for="qg">Data</label><input id="qg" type="date" value="${dflt}"></div><label class="chk"><input type="checkbox" id="qp"${isPrev?' checked':''}> È una previsione</label><label class="chk" id="qcw" hidden><input type="checkbox" id="qcash"> Pagato in contanti (scala dai contanti da versare)</label><div style="grid-column:1/-1"><label for="qn2">Note</label><textarea id="qn2" placeholder="facoltative, visibili solo aprendo il movimento" style="min-height:70px"></textarea></div></div>
+   <div class="form" style="margin-top:12px"><div style="grid-column:1/-1"><label for="qd">Descrizione / esercente</label><input id="qd" placeholder="facoltativa" list="dlist" autocomplete="off">${descList()}</div><div><label for="qg">Data</label><input id="qg" type="date" value="${dflt}"></div><label class="chk"><input type="checkbox" id="qp"${isPrev?' checked':''}> È una previsione</label><label class="chk" id="qcw" hidden><input type="checkbox" id="qcash"> Pagato in contanti (scala dai contanti da versare)</label><label class="chk" id="qpw" hidden><input type="checkbox" id="qpre"> Pagato con i contanti prelevati</label><div style="grid-column:1/-1"><label for="qn2">Note</label><textarea id="qn2" placeholder="facoltative, visibili solo aprendo il movimento" style="min-height:70px"></textarea></div></div>
    <p class="note" id="qm"></p>
    <div class="acts" style="margin-top:14px;flex-direction:row-reverse;justify-content:flex-start"><button class="pri" value="ok" type="submit">Salva</button><button value="x" type="submit">Annulla</button></div>`;
-  const hint=()=>{const c=document.querySelector('input[name=qc]:checked').value,g=$('qg').value||TODAY;$('qcw').hidden=!((c==='spesa'||c==='extra')&&!$('qp').checked&&cashMonth(g.slice(0,7)));const mp=$('qp').checked?null:matchPrev(g.slice(0,7),c,num($('qa').value),$('qd').value);$('qm').textContent=mp?'Sostituirà la previsione «'+(mp.d||CN[mp.c])+'» da '+eur(mp.a)+'.':''};
+  const hint=()=>{const c=document.querySelector('input[name=qc]:checked').value,g=$('qg').value||TODAY;$('qcw').hidden=!((c==='spesa'||c==='extra')&&!$('qp').checked&&cashMonth(g.slice(0,7)));$('qpw').hidden=!(!INC.has(c)&&c!=='prelievo'&&!$('qp').checked&&preState(g.slice(0,7)).tasca>0);if($('qpre').checked&&$('qcash').checked)$('qcash').checked=false;const mp=$('qp').checked?null:matchPrev(g.slice(0,7),c,num($('qa').value),$('qd').value);$('qm').textContent=mp?'Sostituirà la previsione «'+(mp.d||CN[mp.c])+'» da '+eur(mp.a)+'.':''};
   $('dform').oninput=hint;$('dform').onchange=hint;hint();
   $('dlg').returnValue='';$('dlg').showModal();
-  $('dlg').onclose=()=>{if($('dlg').returnValue!=='ok')return;const a=num($('qa').value);if(!(a>0))return;
+  $('dlg').onclose=()=>{$('dform').oninput=$('dform').onchange=null;if($('dlg').returnValue!=='ok')return;const a=num($('qa').value);if(!(a>0))return;
     const c=document.querySelector('input[name=qc]:checked').value,g=$('qg').value||TODAY,m=g.slice(0,7),pv=$('qp').checked,mp=pv?null:matchPrev(m,c,a,$('qd').value);if(mp)removeItem(mp.id);
-    const it={id:uid(),m,c,a:Math.round(a*100)/100,d:$('qd').value.trim()||(mp?mp.d:''),g};if(pv)it.p=1;if(!$('qcw').hidden&&$('qcash').checked)it.cash=1;const nt=$('qn2').value.trim();if(nt)it.n=nt;putItem(it);
+    const it={id:uid(),m,c,a:Math.round(a*100)/100,d:$('qd').value.trim()||(mp?mp.d:''),g};if(pv)it.p=1;if(!$('qpw').hidden&&$('qpre').checked)it.pre=1;else if(!$('qcw').hidden&&$('qcash').checked)it.cash=1;const nt=$('qn2').value.trim();if(nt)it.n=nt;putItem(it);
     toast('Salvato: '+CN[c]+' '+eur(it.a),()=>{removeItem(it.id);if(mp)putItem(mp)});render()}}
 
-function itemLi(it){const cs=it.c==='contanti'&&it.p?cashState(it.m):null;return `<li data-id="${esc(it.id)}" style="cursor:pointer"><span class="d${it.p?' prev':''}">${esc(it.d||CN[it.c])}<small>${esc(CN[it.c])}${it.g?' · '+esc(it.g.slice(8)+'/'+it.g.slice(5,7)):''}${it.p?(BUD.has(it.c)?' · budget del mese':it.c==='contanti'?' · ancora da versare':' · previsto'):''}${it.x?' · già pagato, non scala il saldo':''}${it.af?' · confermato in automatico':''}${it.uso?' · pagato con i contanti, non è un costo':''}${it.cash?' · pagato in contanti':''}${cs?' · su '+eur(cs.P)+(cs.U?', spese in contanti '+eur(cs.U):'')+(cs.D?', versati '+eur(cs.D):''):''}</small></span><span class="num ${INC.has(it.c)?'pos':''}">${cs?eur(cs.left):eur(INC.has(it.c)?it.a:-it.a)}</span><span class="acts">${it.p&&!BUD.has(it.c)?'<button type="button" class="sm" data-a="ok">Conferma</button>':''}</span></li>`}
+function itemLi(it){const cs=it.c==='contanti'&&it.p?cashState(it.m):null;return `<li data-id="${esc(it.id)}" style="cursor:pointer"><span class="d${it.p?' prev':''}">${esc(it.d||CN[it.c])}<small>${esc(CN[it.c])}${it.g?' · '+esc(it.g.slice(8)+'/'+it.g.slice(5,7)):''}${it.p?(BUD.has(it.c)?' · budget del mese':it.c==='contanti'?' · ancora da versare':' · previsto'):''}${it.x?' · già pagato, non scala il saldo':''}${it.af?' · confermato in automatico':''}${it.uso?' · pagato con i contanti, non è un costo':''}${it.cash?' · pagato in contanti':''}${it.pre?' · con contanti prelevati':''}${it.rv?' · riversati sul conto':''}${cs?' · su '+eur(cs.P)+(cs.U?', spese in contanti '+eur(cs.U):'')+(cs.D?', versati '+eur(cs.D):''):''}</small></span><span class="num ${INC.has(it.c)?'pos':''}">${cs?eur(cs.left):it.rv?'+'+eur(it.a):eur(INC.has(it.c)?it.a:-it.a)}</span><span class="acts">${it.p&&!BUD.has(it.c)?'<button type="button" class="sm" data-a="ok">Conferma</button>':''}</span></li>`}
 document.addEventListener('click',e=>{const li=e.target.closest('#v-mese li[data-id]');if(!li)return;const b=e.target.closest('button');const id=li.dataset.id,it=items().find(x=>x.id===id);if(!it)return;if(!b){editDialog(it,false);return}
   if(b.dataset.a==='del')delItem(it)
   else editDialog(it,b.dataset.a==='ok')});
@@ -387,13 +393,13 @@ function editDialog(it,confirmMode){
    <div style="grid-column:1/-1"><label for="ed">Descrizione</label><input id="ed" value="${esc(it.d)}" list="dlist" autocomplete="off">${descList()}</div>
    <div><label for="eg">Data</label><input id="eg" type="date" value="${it.g||(confirmMode?(it.m===CUR?TODAY:it.m+'-01'):'')}"></div>
    <div id="emw"${!it.p&&!it.x||confirmMode?' hidden':''}><label for="em">Mese del bilancio</label><input id="em" type="month" value="${it.m}"></div>
-   <label class="chk"><input type="checkbox" id="ep"${it.p&&!confirmMode?' checked':''}> Previsione</label>${(it.c==='spesa'||it.c==='extra')&&!it.p&&cashMonth(it.m)?`<label class="chk"><input type="checkbox" id="ecash"${it.cash?' checked':''}> Pagato in contanti</label>`:''}<div style="grid-column:1/-1"><label for="en">Note</label><textarea id="en" placeholder="facoltative" style="min-height:70px">${esc(it.n||'')}</textarea></div></div>
+   <label class="chk"><input type="checkbox" id="ep"${it.p&&!confirmMode?' checked':''}> Previsione</label>${(it.c==='spesa'||it.c==='extra')&&!it.p&&cashMonth(it.m)?`<label class="chk"><input type="checkbox" id="ecash"${it.cash?' checked':''}> Pagato in contanti</label>`:''}${!INC.has(it.c)&&it.c!=='prelievo'&&(it.pre||preState(it.m).tasca>0)?`<label class="chk"><input type="checkbox" id="epre"${it.pre?' checked':''}> Pagato con i contanti prelevati</label>`:''}<div style="grid-column:1/-1"><label for="en">Note</label><textarea id="en" placeholder="facoltative" style="min-height:70px">${esc(it.n||'')}</textarea></div></div>
    <div class="acts" style="margin-top:14px;flex-direction:row-reverse;justify-content:flex-start"><button class="pri" value="ok">Salva</button><button value="x">Annulla</button><button value="del" style="margin-right:auto">Elimina</button></div>`;
   $('ep').onchange=()=>{$('emw').hidden=!$('ep').checked&&!it.x};
   $('dlg').returnValue='';$('dlg').showModal();
   $('dlg').onclose=()=>{if($('dlg').returnValue==='del'){delItem(it);return}if($('dlg').returnValue!=='ok')return;const a=num($('ea').value);if(!(a>0))return;
     const prev={...it};const g=$('eg').value,keepM=$('ep').checked||it.x;const nw={c:$('ec').value,a:Math.round(a*100)/100,d:$('ed').value.trim(),m:(keepM||!g?$('em').value:g.slice(0,7))||it.m};
-    replaceItem(it.id,nw);const cur=items().find(x=>x.id===it.id);if(g)cur.g=g;else delete cur.g;if($('ecash')){if($('ecash').checked&&(cur.c==='spesa'||cur.c==='extra'))cur.cash=1;else delete cur.cash}if($('ep').checked)cur.p=1;else delete cur.p;const nt=$('en').value.trim();if(nt)cur.n=nt;else delete cur.n;saveYear(cur.m.slice(0,4));
+    replaceItem(it.id,nw);const cur=items().find(x=>x.id===it.id);if(g)cur.g=g;else delete cur.g;if($('ecash')){if($('ecash').checked&&(cur.c==='spesa'||cur.c==='extra'))cur.cash=1;else delete cur.cash}if($('epre')){if($('epre').checked&&!INC.has(cur.c)&&cur.c!=='prelievo'){cur.pre=1;delete cur.cash}else delete cur.pre}if($('ep').checked)cur.p=1;else delete cur.p;const nt=$('en').value.trim();if(nt)cur.n=nt;else delete cur.n;saveYear(cur.m.slice(0,4));
     toast('Movimento aggiornato',()=>{removeItem(it.id);putItem(prev)});render()}}
 
 /* ---------- Registro ---------- */
@@ -435,7 +441,7 @@ function preR(){const first=items().reduce((m,i)=>i.m<m?i.m:m,cfg.meseIniziale),
   for(let m=first;m<cfg.meseIniziale;m=addM(m,1)){const cats={};for(const [c] of CATS)cats[c]={v:0,a:0,p:0};for(const i of items())if(i.m===m&&!i.p){cats[i.c].v+=i.a;cats[i.c].a+=i.a}out.push({m,cats,pre:1})}return out}
 function renderAnalisi(R0){const P=preR(),R=[...P,...R0],first=R[0].m;let[da,a]=anRange();if(da<first)da=first;if(a>cfg.meseFinale)a=cfg.meseFinale;if(a<da)a=da;
   const rs=R.filter(r=>r.m>=da&&r.m<=a),val=x=>AN.solo?x.a:x.v,n=rs.length||1;
-  const tot={};let ent=0,usc=0;for(const r of rs)for(const [c] of CATS){const v=val(r.cats[c]);tot[c]=(tot[c]||0)+v;INC.has(c)?ent+=v:usc+=v}
+  const tot={};let ent=0,usc=0;for(const r of rs)for(const [c] of CATS){if(c==='prelievo')continue;const v=val(r.cats[c]);tot[c]=(tot[c]||0)+v;INC.has(c)?ent+=v:usc+=v}
   const outs=OUT.filter(c=>tot[c]>0.004).sort((x,y)=>tot[y]-tot[x]),mx=Math.max(1,...outs.map(c=>tot[c]));
   const fut=a>=CUR&&!AN.solo,ys=[...new Set(R.map(r=>r.m.slice(0,4)))];
   const opt=(v,l)=>`<option value="${v}"${AN.per===v?' selected':''}>${l}</option>`;
@@ -627,11 +633,23 @@ function autoFissi(){if(!cfg)return;let n=0;const touched=new Set(),conf=[];
   if(n){toast(n===1?'1 abbonamento confermato alla data di addebito':n+' abbonamenti confermati alla data di addebito');render()}}
 /* saldo reale di oggi: saldo iniziale (preso il giorno saldoData) + movimenti reali datati dopo e fino a oggi */
 function saldoOggi(){const from=cfg.saldoData||cfg.meseIniziale+'-00';let b=+cfg.saldoIniziale||0;
-  for(const i of items()){if(i.p||i.x||i.cash||i.uso||i.m<cfg.meseIniziale)continue;const d=i.g||(i.m<CUR?i.m+'-28':i.m===CUR?TODAY:'9999');if(d<=from||d>TODAY)continue;b+=INC.has(i.c)?i.a:-i.a}
+  for(const i of items()){if(i.p||i.x||i.cash||i.pre||i.uso||i.m<cfg.meseIniziale)continue;const d=i.g||(i.m<CUR?i.m+'-28':i.m===CUR?TODAY:'9999');if(d<=from||d>TODAY)continue;b+=INC.has(i.c)||i.rv?i.a:-i.a}
   return Math.round(b*100)/100}
 function cashMonth(m){return items().some(i=>i.c==='contanti'&&i.p&&i.m===m)}
 function cashState(m){const its=items().filter(i=>i.m===m&&(i.c==='contanti'||i.cash&&!i.p)),sum=f=>its.filter(f).reduce((s,i)=>s+i.a,0);
   const P=sum(i=>i.c==='contanti'&&i.p),U=sum(i=>!i.p&&(i.uso||i.cash)),D=sum(i=>i.c==='contanti'&&!i.p&&!i.uso);return{P,U,D,left:Math.max(0,Math.round((P-U-D)*100)/100),its}}
+function preState(m){let P=0,R=0,S=0,Pm=0,Rm=0,Sm=0;const its=[];for(const i of items()){if(i.p||i.m>m||!(i.c==='prelievo'||i.pre))continue;const k=i.c==='prelievo'?(i.rv?'R':'P'):'S',cur=i.m===m;
+    if(k==='P'){P+=i.a;if(cur)Pm+=i.a}else if(k==='R'){R+=i.a;if(cur)Rm+=i.a}else{S+=i.a;if(cur)Sm+=i.a}if(cur)its.push(i)}
+  return{tasca:Math.max(0,Math.round((P-R-S)*100)/100),Pm,Rm,Sm,its,any:P>0}}
+function preAdd(kind,m){const {tasca}=preState(m);
+  $('dform').innerHTML=`<h2 tabindex="-1" autofocus>${kind==='rv'?'Contanti riversati sul conto':'Prelievo di contanti'}</h2><p class="note">${kind==='rv'?'Contanti prelevati che rimetti sul conto: il saldo risale.':'Il conto scende ora; le spese che paghi con questi contanti contano nel budget ma non scalano di nuovo il conto.'}</p>
+   <label for="pa">Importo €</label><input id="pa" inputmode="decimal" placeholder="0,00" autocomplete="off" value="${kind==='rv'&&tasca?String(tasca).replace('.',','):''}">
+   <div class="form" style="margin-top:12px"><div style="grid-column:1/-1"><label for="pd">Descrizione</label><input id="pd" placeholder="facoltativa"></div><div><label for="pg">Data</label><input id="pg" type="date" value="${m===CUR?TODAY:m+'-01'}"></div></div>
+   <div class="acts" style="margin-top:14px;flex-direction:row-reverse;justify-content:flex-start"><button class="pri" value="ok">Salva</button><button value="x">Annulla</button></div>`;
+  $('dlg').returnValue='';$('dlg').showModal();
+  $('dlg').onclose=()=>{if($('dlg').returnValue!=='ok')return;const a=num($('pa').value);if(!(a>0))return;const g=$('pg').value||TODAY;
+    const it={id:uid(),m:g.slice(0,7),c:'prelievo',a:Math.round(a*100)/100,d:$('pd').value.trim()||(kind==='rv'?'Riversati sul conto':'Prelievo contanti'),g};if(kind==='rv')it.rv=1;putItem(it);
+    toast('Salvato: '+it.d+' '+eur(it.a),()=>removeItem(it.id));render()}}
 function cashAdd(kind,m){const {left}=cashState(m);
   $('dform').innerHTML=`<h2 tabindex="-1" autofocus>${kind==='uso'?'Spesa pagata con i contanti':'Versamento sul conto'}</h2><p class="note">${kind==='uso'?'Abbassa la cifra da versare. Non conta come costo.':'Contanti versati sul conto comune.'}</p>
    <label for="ca">Importo €</label><input id="ca" inputmode="decimal" placeholder="0,00" autocomplete="off" value="${kind==='vers'?String(left).replace('.',','):''}">
