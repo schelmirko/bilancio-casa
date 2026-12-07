@@ -575,6 +575,12 @@ function renderImpost(){
    <div class="card"><h2>Regole esercente → categoria <span class="note">(${rules().length})</span></h2>
    <form id="rf" class="form"><div><label for="rk">Parola nel nome esercente</label><input id="rk" placeholder="es. tigros"></div><div><label for="rc">Categoria</label><select id="rc">${catOpts('spesa',true)}</select></div><button type="submit">Aggiungi regola</button></form>
    <ul class="list" style="max-height:300px;overflow:auto">${rules().map((r,i)=>`<li><span class="d">${esc(r[0].trim())}<small>${esc(CN[r[1]]||r[1])}</small></span><span></span><span class="acts"><button type="button" class="sm" data-rd="${i}">Togli</button></span></li>`).join('')}</ul></div></div>
+   <div class="card" style="margin-top:20px"><h2>Cambia l'importo di una voce ricorrente</h2>
+   <p class="note" style="margin-top:0">Cambia l'importo di una voce prevista in tutti i mesi a partire da quello scelto. I movimenti già confermati non vengono toccati.</p>
+   ${(()=>{const G={};for(const i of items()){if(!i.p||i.m<CUR)continue;const d=(i.d||CN[i.c]).trim(),k=i.c+'|'+d.toLowerCase();(G[k]??={k,c:i.c,d,n:0,a:i.a,m:i.m}).n++;if(i.m<G[k].m){G[k].m=i.m;G[k].a=i.a}}
+     const L=Object.values(G).sort((a,b)=>CATS.findIndex(x=>x[0]===a.c)-CATS.findIndex(x=>x[0]===b.c)||a.d.localeCompare(b.d));
+     return L.length?`<form id="caf" class="form"><div style="grid-column:1/-1"><label for="cav">Voce</label><select id="cav">${L.map(g=>`<option value="${esc(g.k)}" data-a="${g.a}">${esc(g.d)} · ${esc(CN[g.c])} (${g.n} mesi, ora ${eur(g.a)})</option>`).join('')}</select></div>
+     <div><label for="caa">Nuovo importo €</label><input id="caa" inputmode="decimal"></div><div><label for="cam">Dal mese</label><input id="cam" type="month" value="${CUR}"></div><button class="pri" type="submit">Cambia</button></form><p class="note" id="cam2"></p>`:'<p class="note">Nessuna voce prevista da oggi in avanti.</p>'})()}</div>
    <div class="card" style="margin-top:20px"><h2>Suddividi una voce ricorrente</h2>
    <p class="note" style="margin-top:0">Divide ogni previsione di una categoria (in tutti i mesi e tutti gli anni) in più voci con nome e importo fissi, per esempio un versamento per persona.</p>
    <form id="spf" class="form" style="grid-template-columns:1fr"><div><label for="spc">Categoria</label><select id="spc">${CATS.filter(c=>c[2]&&c[0]!=='contanti').map(c=>`<option value="${c[0]}">${c[1]}</option>`).join('')}${OUT.filter(c=>!BUD.has(c)).map(c=>`<option value="${c}">${CN[c]}</option>`).join('')}</select></div>
@@ -593,6 +599,10 @@ function renderImpost(){
       new Set(Object.keys(years)).forEach(y=>{if(y>cfg.meseFinale.slice(0,4)||y===b.slice(0,4))saveYear(y)})}
     Object.assign(cfg,{saldoIniziale:s,meseIniziale:a,meseFinale:b,saldoData:$('sdt').value||cfg.saldoData});saveCfg();toast('Impostazioni salvate');render()};
   $('shx').onclick=()=>{if(!confirm('Scollegare questo dispositivo dal foglio? I dati restano nel foglio.'))return;localStorage.removeItem(LS.url);localStorage.removeItem(LS.key);localStorage.removeItem(LS.cache);location.reload()};
+  if($('caf')){const fill=()=>{const o=$('cav').selectedOptions[0];$('caa').value=String(+o.dataset.a).replace('.',',')};$('cav').onchange=fill;fill();
+    $('caf').onsubmit=e=>{e.preventDefault();const k=$('cav').value,a=num($('caa').value),from=$('cam').value||CUR;if(!(a>0)){$('cam2').textContent='Inserisci un importo valido.';return}
+      const tg=items().filter(i=>i.p&&i.m>=from&&(i.c+'|'+(i.d||CN[i.c]).trim().toLowerCase())===k);if(!tg.length){$('cam2').textContent='Nessuna previsione di questa voce da quel mese.';return}
+      if(!confirm('Impostare '+eur(a)+' su '+tg.length+' mesi?'))return;const ys=new Set();tg.forEach(i=>{i.a=Math.round(a*100)/100;ys.add(i.m.slice(0,4))});ys.forEach(y=>saveYear(y));toast('Aggiornati '+tg.length+' mesi');render()}}
   $('spadd').onclick=()=>{const i=document.querySelectorAll('.spd').length;$('sprows').insertAdjacentHTML('beforeend',`<div class="form" style="margin-bottom:6px"><div><label for="spd${i}">Nome voce ${i+1}</label><input id="spd${i}" class="spd" autocomplete="off"></div><div><label for="spa${i}">€ al mese</label><input id="spa${i}" class="spa" inputmode="decimal"></div></div>`)};
   $('spf').onsubmit=e=>{e.preventDefault();const c=$('spc').value,ds=[...document.querySelectorAll('.spd')],as=[...document.querySelectorAll('.spa')];
     const parts=ds.map((d,i)=>({d:d.value.trim(),a:num(as[i].value)})).filter(x=>x.d||!isNaN(x.a));
