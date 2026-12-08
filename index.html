@@ -551,7 +551,11 @@ function subMatch(m,merch,a){const t=String(merch||'').toLowerCase().replace(/\s
   if(al){const e=cand.find(i=>i.d===al);if(e)return e}
   return cand.find(txt)||null}
 function subConfirm(it,p){removeItem(it.id);const nw={...it,a:p.a,g:p.g,an:1,nm:p.merch};delete nw.p;delete nw.af;putItem(nw);(cfg.subAlias??={})[String(p.merch||'').toLowerCase().replace(/\s+/g,' ').trim()]=it.d;saveCfg()}
-function ingest(ps){const auto=cfg.autoAbbina;let autoN=0,dupN=0;
+/* bollette (mail Octopus lette dallo script): aggiornano l'importo della previsione utenze di luce/gas del mese di scadenza, poi si confermano alla data (bl:1) */
+function bolApply(p){const isGas=p.bl==='gas',ok=i=>{const d=(i.d||'').toLowerCase();return isGas?/gas/.test(d):(/luce|elettric|energia/.test(d)||!/gas/.test(d))};
+  const m=p.scad.slice(0,7);let it=null;for(const mm of [m,addM(m,-1),addM(m,1)]){it=items().find(i=>i.c==='utenze'&&i.p&&i.m===mm&&ok(i));if(it)break}
+  if(!it)return null;const old=it.a;it.a=p.a;if(!it.g)it.g=p.scad;it.bl=1;saveYear(it.m.slice(0,4));return `${isGas?'Gas':'Luce'} di ${MESI[+it.m.slice(5,7)-1]}: da ${eur(old)} a ${eur(p.a)}`}
+function ingest(ps){const bm=[];ps=ps.filter(p=>{if(!p.bl)return true;const r=bolApply(p);if(r){bm.push(r);return false}p.merch='Bolletta '+p.bl;p.g=p.scad;p.m=p.scad.slice(0,7);return true});if(bm.length)setTimeout(()=>toast('Bollette aggiornate: '+bm.join(' · ')),700);if(!ps.length){render();return}const auto=cfg.autoAbbina;let autoN=0,dupN=0;
   for(const p of ps){const sm=auto&&subMatch(p.m,p.merch,p.a);if(sm){subConfirm(sm,p);autoN++;continue}const gs=guess(p.merch);p.c=items().some(i=>i.rp&&i.p&&i.m===p.m&&Math.abs(i.a-p.a)<.01)?'rate':gs?.c||'';p.k=gs?.k||'';p.dup=isDup(p);if(p.dup)dupN++;
     if(auto&&gs&&!p.dup){const mp=matchPrev(p.m,p.c,p.a,p.merch);if(mp)removeItem(mp.id);putItem({id:uid(),m:p.m,c:p.c,a:p.a,d:mp?mp.d:p.merch,g:p.g,an:1});autoN++}/* an: registrato in automatico da notifica */else queue.push(p)}
   saveQueue();toast(ps.length+' pagamenti letti'+(autoN?', '+autoN+' registrati in automatico':'')+(dupN?', '+dupN+' possibili doppioni':''))}
@@ -560,7 +564,7 @@ function parseNexi(txt,defG){const f=k=>{const m=txt.match(new RegExp(k+'\\s*:\\
   let s=(im.match(/[\d.,]+/)||[''])[0];if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(/,/g,'');const a=parseFloat(s);if(!(a>0))return null;
   const dt=f('DATA');let g=defG||TODAY,m;if(m=dt.match(/(\d{4})-(\d{2})-(\d{2})/))g=m[1]+'-'+m[2]+'-'+m[3];else if(m=dt.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/))g=(m[3].length===2?'20'+m[3]:m[3])+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
   const merch=f('PRESSO').replace(/\s+/g,' ').slice(0,50)||'Nexi';return{id:uid(),g,m:g.slice(0,7),a:Math.round(a*100)/100,merch,raw:('Nexi: '+merch+' '+a.toFixed(2)+' EUR '+dt).slice(0,200)}}
-function rowsToPs(rows){let ps=[];for(const row of rows){const ts=String(row[0]||''),txt=String(row[2]||row[1]||'');if(/IMPORTO\s*:/i.test(txt)&&/PRESSO\s*:/i.test(txt)){const p=parseNexi(txt,ts.slice(0,10).match(/\d{4}-\d{2}-\d{2}/)?ts.slice(0,10):TODAY);if(p){p.raw=p.raw.replace(/^Nexi/,'Bonifico');ps.push(p)}continue}const dm=ts.match(/(\d{4})-(\d{2})-(\d{2})/)||ts.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+function rowsToPs(rows){let ps=[];for(const row of rows){const ts=String(row[0]||''),txt=String(row[2]||row[1]||'');{const bt=txt.match(/^BOLLETTA:\s*(luce|gas)/im);if(bt){const im=txt.match(/IMPORTO:\s*([\d.,]+)/i),sc=txt.match(/SCADENZA:\s*(\d{4}-\d{2}-\d{2})/i);const a=im?num(im[1]):0;if(a>0&&sc){ps.push({id:uid(),bl:bt[1].toLowerCase(),a:Math.round(a*100)/100,scad:sc[1],g:sc[1],m:sc[1].slice(0,7),merch:'Bolletta '+bt[1].toLowerCase(),raw:txt.replace(/\s+/g,' ').slice(0,200)})}continue}}if(/IMPORTO\s*:/i.test(txt)&&/PRESSO\s*:/i.test(txt)){const p=parseNexi(txt,ts.slice(0,10).match(/\d{4}-\d{2}-\d{2}/)?ts.slice(0,10):TODAY);if(p){p.raw=p.raw.replace(/^Nexi/,'Bonifico');ps.push(p)}continue}const dm=ts.match(/(\d{4})-(\d{2})-(\d{2})/)||ts.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
     const g=dm?(dm[1].length===4?dm[1]+'-'+dm[2]+'-'+dm[3]:dm[3]+'-'+dm[2].padStart(2,'0')+'-'+dm[1].padStart(2,'0')):TODAY;
     const inc=/accredit|ricarica|ricevuto|rimborso/i.test(txt),got=parseText(txt,g);if(inc)got.forEach(x=>x.inc=1);if(!got.length&&txt.trim())got.push({id:uid(),g,m:g.slice(0,7),a:0,merch:txt.replace(/\s+/g,' ').trim().slice(0,60),raw:txt.replace(/\s+/g,' ').slice(0,300),np:1});ps=ps.concat(got)}return ps}
 /* rilegge le notifiche già arrivate da una data: quelle che non risultano registrate tornano da confermare */
@@ -824,8 +828,8 @@ function rpOpen(id){const pl=rpPlans().find(p=>p.id===id);if(!pl)return;const s=
     s2.fut.forEach(i=>removeItem(i.id));if(r==='est')putItem({id:uid(),m:TODAY.slice(0,7),c:'rate',a:s2.res,d:`${pl.d} estinzione (${pl.via})`,g:TODAY,rp:pl.id,rk:pl.n});
     toast(r==='est'?'Piano estinto: pagato '+eur(s2.res):'Rate future tolte');render()}}
 /* rate con data passata: confermate alla data (come gli abbonamenti); una notifica uguale dopo risulta doppione */
-function rpAuto(){if(!cfg)return;let n=0;for(const it of items().filter(i=>i.rp&&i.p&&i.g&&i.g<=TODAY&&i.m>=cfg.meseIniziale)){const old=removeItem(it.id);if(!old)continue;const nw={...old,af:1};delete nw.p;putItem(nw);n++}
-  if(n){toast(n===1?'1 rata confermata alla data':n+' rate confermate alla data');render()}}
+function rpAuto(){if(!cfg)return;let n=0;for(const it of items().filter(i=>(i.rp||i.bl)&&i.p&&i.g&&i.g<=TODAY&&i.m>=cfg.meseIniziale)){const old=removeItem(it.id);if(!old)continue;const nw={...old,af:1};delete nw.p;putItem(nw);n++}
+  if(n){toast(n===1?'1 pagamento confermato alla data':n+' pagamenti confermati alla data');render()}}
 function rpWire(){$('rpn')&&($('rpn').onclick=rpNew);document.querySelectorAll('[data-rp]').forEach(li=>li.onclick=()=>rpOpen(li.dataset.rp))}
 function preAdd(kind,m){const {tasca}=preState(m);
   $('dform').innerHTML=`<h2 tabindex="-1" autofocus>${kind==='rv'?'Versamento di contanti sul conto':kind==='ric'?'Contanti ricevuti':'Prelievo di contanti'}</h2><p class="note">${kind==='rv'?'Contanti che metti sul conto: il saldo risale.':kind==='ric'?'Contanti che ti arrivano (non dal conto): il conto non cambia finché non li versi.':'Il conto scende ora.'} Le spese pagate in contanti contano nel budget ma non scalano il conto.</p>
