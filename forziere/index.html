@@ -309,6 +309,7 @@ function compute(){
       const net=INC.has(c)?v-x.x:Math.max(0,v-x.x-x.cs);cats[c]={v,a:x.a,p:x.p,u,net,am:x.am||0};INC.has(c)?ent+=net:usc+=net}/* x: già compreso nel saldo iniziale: conta nelle analisi, non nel saldo *//* pr: pagato coi contanti già prelevati, il conto è già sceso al prelievo *//* cs: pagato coi contanti da versare, non esce dal conto */
     const F=cats.ferie;if(BUD.has('ferie')&&F.p>0&&m>=CUR){/* ferie: integra spesa ed extra, lo sforamento di queste scala dal budget ferie */
       const ov=Math.max(0,cats.spesa.a-cats.spesa.p)+Math.max(0,cats.extra.a-cats.extra.p),nv=Math.max(F.a,F.p-ov);usc+=nv-F.v;F.net=(F.net||0)+nv-F.v;F.v=nv;F.ov=ov}
+    if(cats.etc&&cats.etc.net){const al=cats.altro;cats.altro={...al,net:(al.net||0)+cats.etc.net,v:al.v||0};cats.etc={...cats.etc,net:0}}/* Etc nei riepiloghi per voce finisce in Altro: le righe tornano con i totali senza mostrarla */
     const r={m,ini:bal,ent,usc,cats,unconf};bal+=ent-usc;r.fin=bal;r.real=cfg.saldiReali?.[m];res.push(r)}
   return res}
 
@@ -530,7 +531,7 @@ function renderAnni(R){
   <div class="scroll card" style="padding:0"><table><thead><tr><th>Voce</th>${ys.map(y=>`<th>${y}</th>`).join('')}</tr></thead><tbody>
   <tr><td>Saldo inizio anno</td>${ys.map(y=>`<td>${eurS0(A[y].ini)}</td>`).join('')}</tr>
   ${CATS.filter(c=>c[0]!=='etc'&&ys.some(y=>Math.abs(A[y].c[c[0]]||0)>.004)).map(c=>{const inc=c[2]||c[0]==='prelievo';return `<tr><td>${ic(c[0])}${esc(c[0]==='prelievo'?'Contanti ricevuti':c[1])}</td>${ys.map(y=>`<td class="${inc?'pos':''}">${A[y].c[c[0]]?eur0(inc?A[y].c[c[0]]:-A[y].c[c[0]]):''}</td>`).join('')}</tr>`}).join('')}
-  ${ys.some(y=>A[y].nu>.004)?`<tr><td>${ic('prelievo')}Contanti usati (non costo)</td>${ys.map(y=>`<td>${A[y].nu?eur0(-A[y].nu):''}</td>`).join('')}</tr>`:''}
+  ${ys.some(y=>A[y].nu>.004)?`<tr><td>${ic('prelievo')}Contanti dati o usati (anche all'altra app)</td>${ys.map(y=>`<td>${A[y].nu?eur0(-A[y].nu):''}</td>`).join('')}</tr>`:''}
   <tr><td><b>Entrate</b></td>${ys.map(y=>`<td class="pos"><b>${eurS0(A[y].ent)}</b></td>`).join('')}</tr>
   <tr><td><b>Uscite</b></td>${ys.map(y=>`<td class="neg"><b>${eurS0(-A[y].usc)}</b></td>`).join('')}</tr>
   <tr><td><b>Saldo fine anno</b><br><small class="note">conto + contanti</small></td>${ys.map(y=>`<td><b>${eurS0(A[y].fin)}</b></td>`).join('')}</tr></tbody></table></div>`+annoMesi(R,ys);
@@ -548,7 +549,7 @@ function annoMesi(R,ys){if(!ys.includes(AY))AY=ys.includes(CUR.slice(0,4))?CUR.s
   <div class="scroll card" style="padding:0"><table class="am"><thead><tr><th>Voce</th>${rs.map(r=>`<th><button type="button" class="lnk" data-am="${r.m}">${MESI[+r.m.slice(5)-1]}</button></th>`).join('')}<th>Totale</th></tr></thead><tbody>
   <tr><td>Saldo inizio</td>${rs.map(r=>td(r,eurS0(r.ini))).join('')}<td></td></tr>
   ${cats.map(c=>{const inc=c[2]||c[0]==='prelievo',t=rs.reduce((s,r)=>s+(r.cats[c[0]]?.net||0),0);return `<tr><td>${ic(c[0])}${esc(c[0]==='prelievo'?'Contanti ricevuti':c[1])}</td>${rs.map(r=>{const v=r.cats[c[0]]?.net||0;return td(r,v?eur0(inc?v:-v):'',inc?'pos':'')}).join('')}<td class="${inc?'pos':''}"><b>${t?eur0(inc?t:-t):''}</b></td></tr>`}).join('')}
-  ${anyU?`<tr><td>${ic('prelievo')}Contanti usati (non costo)</td>${rs.map(r=>{const v=r.cats.prelievo?.nu||0;return td(r,v?eur0(-v):'')}).join('')}<td><b>${eur0(-rs.reduce((s,r)=>s+(r.cats.prelievo?.nu||0),0))}</b></td></tr>`:''}
+  ${anyU?`<tr><td>${ic('prelievo')}Contanti dati o usati (anche all'altra app)</td>${rs.map(r=>{const v=r.cats.prelievo?.nu||0;return td(r,v?eur0(-v):'')}).join('')}<td><b>${eur0(-rs.reduce((s,r)=>s+(r.cats.prelievo?.nu||0),0))}</b></td></tr>`:''}
   <tr><td><b>Entrate</b></td>${rs.map(r=>td(r,'<b>'+eurS0(r.ent)+'</b>','pos')).join('')}<td class="pos"><b>${eurS0(rs.reduce((s,r)=>s+r.ent,0))}</b></td></tr>
   <tr><td><b>Uscite</b></td>${rs.map(r=>td(r,'<b>'+eurS0(-r.usc)+'</b>','neg')).join('')}<td class="neg"><b>${eurS0(-rs.reduce((s,r)=>s+r.usc,0))}</b></td></tr>
   <tr><td><b>Differenza</b></td>${rs.map(r=>{const n=r.ent-r.usc;return td(r,(n>=0?'+':'')+eurS0(n),n<0?'neg':'pos')}).join('')}<td><b>${(()=>{const n=rs.reduce((s,r)=>s+r.ent-r.usc,0);return (n>=0?'+':'')+eurS0(n)})()}</b></td></tr>
@@ -872,7 +873,7 @@ function etcEdit(e,m,pre){const nw=!e;e=e||{id:uid(),m,a:pre?pre.a:0,d:'',g:pre?
     if(r==='del'){ETL=ETL.filter(x=>x.id!==e.id)}else if(r==='ok'){const a=num($('eta').value);if(!(a>0))return;const g=$('etg').value||TODAY;
       const it={id:e.id,m:g.slice(0,7),a:Math.round(a*100)/100,d:$('etd').value.trim(),g};ETL=ETL.filter(x=>x.id!==e.id);ETL.push(it);if(pre&&pre.qid){const qi=queue.findIndex(x=>x.id===pre.qid);if(qi>=0){queue.splice(qi,1);saveQueue()}}}else return;
     await etcSave();toast(r==='del'?'Pagamento Etc eliminato':'Pagamento Etc salvato');render()}}
-function etcWire(m){$('etco')&&($('etco').onclick=etcPw);$('etcl')&&($('etcl').onclick=()=>{etcLock();render()});$('etca')&&($('etca').onclick=()=>etcEdit(null,m));
+function etcWire(m){$('etco')&&($('etco').onclick=()=>etcPw());$('etcl')&&($('etcl').onclick=()=>{etcLock();render()});$('etca')&&($('etca').onclick=()=>etcEdit(null,m));
   document.querySelectorAll('[data-etc]').forEach(li=>li.onclick=()=>etcEdit(ETL.find(x=>x.id===li.dataset.etc),m))}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&ETK){etcLock();try{render()}catch(e){}}});
 /* Piani a rate: cfg.piani [{id,d,via,n,tot,g1}]; rate = previsioni categoria 'rate' con rp (piano) e rk (numero rata) */
@@ -917,7 +918,7 @@ function rpOpen(id){const pl=rpPlans().find(p=>p.id===id);if(!pl)return;const s=
 /* rate con data passata: confermate alla data (come gli abbonamenti); una notifica uguale dopo risulta doppione */
 function rpAuto(){if(!cfg)return;let n=0;for(const it of items().filter(i=>i.rp&&i.p&&i.g&&i.g<=TODAY&&i.m>=cfg.meseIniziale)){const old=removeItem(it.id);if(!old)continue;const nw={...old,af:1};delete nw.p;putItem(nw);n++}
   if(n){toast(n===1?'1 rata confermata alla data':n+' rate confermate alla data');render()}}
-function rpWire(){$('rpn')&&($('rpn').onclick=rpNew);document.querySelectorAll('[data-rp]').forEach(li=>li.onclick=()=>rpOpen(li.dataset.rp))}
+function rpWire(){$('rpn')&&($('rpn').onclick=()=>rpNew());document.querySelectorAll('[data-rp]').forEach(li=>li.onclick=()=>rpOpen(li.dataset.rp))}
 function preAdd(kind,m){const {tasca}=preState(m);
   $('dform').innerHTML=`<h2 tabindex="-1" autofocus>${kind==='rv'?'Versamento di contanti sul conto':kind==='ric'?'Contanti ricevuti':'Prelievo di contanti'}</h2><p class="note">${kind==='rv'?'Contanti che metti sul conto: il saldo risale.':kind==='ric'?'Contanti che ti arrivano (non dal conto): il conto non cambia finché non li versi.':'Il conto scende ora.'} Le spese pagate in contanti contano nel budget ma non scalano il conto.</p>
    <label for="pa">Importo €</label><input id="pa" inputmode="decimal" placeholder="0,00" autocomplete="off" value="${kind==='rv'&&tasca?String(tasca).replace('.',','):''}">
