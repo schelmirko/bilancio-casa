@@ -516,13 +516,18 @@ function ingest(ps){const auto=cfg.autoAbbina;let autoN=0,dupN=0;
   for(const p of ps){const gs=guess(p.merch);p.c=gs?.c||'';p.k=gs?.k||'';p.dup=isDup(p);if(p.dup)dupN++;
     if(auto&&gs&&!p.dup){const mp=matchPrev(p.m,p.c,p.a,p.merch);if(mp)removeItem(mp.id);putItem({id:uid(),m:p.m,c:p.c,a:p.a,d:mp?mp.d:p.merch,g:p.g});autoN++}else queue.push(p)}
   saveQueue();toast(ps.length+' pagamenti letti'+(autoN?', '+autoN+' registrati in automatico':'')+(dupN?', '+dupN+' possibili doppioni':''))}
+function rowsToPs(rows){let ps=[];for(const row of rows){const ts=String(row[0]||''),txt=String(row[2]||row[1]||'');const dm=ts.match(/(\d{4})-(\d{2})-(\d{2})/)||ts.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    const g=dm?(dm[1].length===4?dm[1]+'-'+dm[2]+'-'+dm[3]:dm[3]+'-'+dm[2].padStart(2,'0')+'-'+dm[1].padStart(2,'0')):TODAY;
+    if(/accredit|ricarica|ricevuto|rimborso/i.test(txt))continue;ps=ps.concat(parseText(txt,g))}return ps}
+/* rilegge le notifiche già arrivate da una data: quelle che non risultano registrate tornano da confermare */
+function rereadNotif(from){const ps=rowsToPs(notifRows).filter(p=>p.g>=from);let n=0;
+  for(const p of ps){if(isDup(p)||trash.some(t=>t.tipo==='notifica'&&t.g===p.g&&Math.abs(t.a-p.a)<.005&&t.merch===p.merch))continue;const gs=guess(p.merch);p.c=gs?.c||'';p.k=gs?.k||'';p.dup=false;queue.push(p);n++}
+  saveQueue();return{n,tot:ps.length}}
 let syncMsg='',syncing=false;
 async function syncSheet(manual){if(syncing||!cfg)return;syncing=true;const set=t=>{syncMsg=t;const el=$('syncmsg');if(el)el.textContent=t};
   try{if(manual){set('Controllo il foglio…');await refresh(true)}
     const vals=notifRows;const from=Math.min(cfg.sheetRow||0,vals.length),nuove=vals.slice(from);let ps=[];
-    for(const row of nuove){const ts=String(row[0]||''),txt=String(row[2]||row[1]||'');const dm=ts.match(/(\d{4})-(\d{2})-(\d{2})/)||ts.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-      const g=dm?(dm[1].length===4?dm[1]+'-'+dm[2]+'-'+dm[3]:dm[3]+'-'+dm[2].padStart(2,'0')+'-'+dm[1].padStart(2,'0')):TODAY;
-      if(/accredit|ricarica|ricevuto|rimborso/i.test(txt))continue;ps=ps.concat(parseText(txt,g))}
+    ps=rowsToPs(nuove);
     if(vals.length!==(cfg.sheetRow||0)){cfg.sheetRow=vals.length;saveCfg()}if(ps.length)ingest(ps);
     const ora=new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});set(`Ultimo controllo alle ${ora}: ${nuove.length?nuove.length+' notifiche nuove, '+ps.length+' pagamenti letti.':'nessuna notifica nuova.'}`);if(ps.length)render()}
   catch(e){set('Foglio non raggiungibile ora. Riprova più tardi.')}
@@ -534,8 +539,11 @@ function renderNotifiche(){
    <div class="card"><h2>Dal telefono, in automatico</h2>
    <p class="note">Le notifiche Mooney salvate da MacroDroid nel tuo foglio Google vengono lette quando apri l\'app e ogni minuto mentre è aperta.</p>
    <p class="note">Modalità attuale: <b>${auto?'abbinamento automatico quando l\'esercente è già noto':'conferma sempre ogni abbinamento'}</b>. Si cambia in Impostazioni.</p>
-   <p class="note" id="syncmsg">${esc(syncMsg)}</p><button type="button" id="syncb">Controlla adesso</button></div></div>`;
+   <p class="note" id="syncmsg">${esc(syncMsg)}</p><button type="button" id="syncb">Controlla adesso</button>
+   <h3 style="margin-top:18px">Rileggi le notifiche già arrivate</h3><p class="note">Ripesca i pagamenti delle notifiche che non risultano registrati (per esempio se uno è sparito) e li rimette tra quelli da confermare. Quelli già presenti vengono saltati.</p>
+   <form id="rrf" class="form"><div><label for="rrd">Dal giorno</label><input id="rrd" type="date" value="${(()=>{const d=new Date();d.setDate(d.getDate()-7);return d.toISOString().slice(0,10)})()}"></div><button type="submit">Rileggi</button></form><p class="note" id="rrm"></p></div></div>`;
   $('syncb').onclick=()=>syncSheet(true);
+  $('rrf').onsubmit=e=>{e.preventDefault();const r=rereadNotif($('rrd').value||TODAY);toast(r.n?r.n+(r.n===1?' pagamento ripescato: lo trovi da confermare':' pagamenti ripescati: li trovi da confermare'):'Nessun pagamento mancante ('+r.tot+' notifiche controllate)');render()};
   $('qall')&&($('qall').onclick=()=>{const ok=queue.filter(q=>q.c);ok.forEach(q=>confirmQ(q.id,true));saveQueue();render()});
   $('v-notifiche').querySelectorAll('.q').forEach(el=>{const id=el.dataset.q;
     el.querySelector('select').onchange=e=>{const q=queue.find(x=>x.id===id);q.c=e.target.value;saveQueue()};
@@ -546,10 +554,10 @@ function renderCestino(){const mov=trash.filter(t=>t.tipo!=='notifica'),not=tras
     :`<li><span class="d">${esc(t.d||CN[t.c])}<small>${esc(CN[t.c])} · ${esc(mLab(t.m))}${t.p?' · previsione':''} · eliminato il ${dd(t.del)}</small></span><span class="num ${INC.has(t.c)?'pos':''}">${eur(INC.has(t.c)?t.a:-t.a)}</span><span class="acts"><button type="button" class="sm" data-rs="${esc(t.id)}">Ripristina</button></span></li>`;
   const hh=hist.slice(0,100);const tm=x=>{const d=new Date(x.ts);return d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})};
   $('v-cestino').innerHTML=`<div class="card" style="margin-bottom:20px"><h2>Ultime modifiche</h2><p class="note">Ogni modifica si può annullare: il movimento torna com'era prima (per esempio una conferma torna previsione).</p>
-   ${hh.length?`<ul class="list">${hh.map(x=>{const ids=new Set(items().map(i=>i.id)),tids=new Set(trash.map(t=>t.id)),miss=(x.full||[]).filter(i=>!ids.has(i.id)&&!tids.has(i.id)&&!hist.some(h=>h.ts>x.ts&&h.before.some(b=>b.id===i.id)));
+   ${hh.length?`<ul class="list">${hh.map(x=>{const ids=new Set(items().map(i=>i.id)),tids=new Set(trash.map(t=>t.id)),gone=id=>!ids.has(id)&&!tids.has(id)&&!hist.some(h=>h.ts>x.ts&&h.before.some(b=>b.id===id)),miss=(x.full||[]).filter(i=>gone(i.id)),missOld=!x.full&&x.after.some(gone);
      const row=(i,s)=>`<div class="note">${s} ${esc(i.d||CN[i.c])} · ${esc(CN[i.c])} · ${esc(i.g?i.g.split('-').reverse().join('/'):mLab(i.m))}${i.p?' · previsto':''} · <b>${eur(i.a)}</b></div>`;
-     return `<li style="display:block"><details><summary style="cursor:pointer;list-style:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center"><span class="d">${esc(x.desc)}${miss.length?' <span class="flag">· non più presente</span>':''}<small>${esc(tm(x))} · tocca per i dettagli</small></span><span class="acts"><button type="button" class="sm" data-un="${esc(x.id)}">Annulla</button></span></summary>
-      <div style="padding:6px 0 4px">${x.before.map(i=>row(i,'Prima:')).join('')}${(x.full||[]).map(i=>row(i,x.before.length?'Dopo:':'Aggiunto:')).join('')}${miss.length?`<p class="note">Questo movimento non c'è più e non risulta eliminato da te: può essere andato perso in un salvataggio.</p><button type="button" class="sm pri" data-rm="${esc(x.id)}">Rimetti ${miss.length>1?'questi movimenti':'il movimento'}</button>`:''}</div></details></li>`}).join('')}</ul>`:'<p class="note">Nessuna modifica registrata ancora.</p>'}</div>
+     return `<li style="display:block"><details><summary style="cursor:pointer;list-style:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center"><span class="d">${esc(x.desc)}${miss.length||missOld?' <span class="flag">· non più presente</span>':''}<small>${esc(tm(x))} · tocca per i dettagli</small></span><span class="acts"><button type="button" class="sm" data-un="${esc(x.id)}">Annulla</button></span></summary>
+      <div style="padding:6px 0 4px">${x.before.map(i=>row(i,'Prima:')).join('')}${(x.full||[]).map(i=>row(i,x.before.length?'Dopo:':'Aggiunto:')).join('')}${miss.length?`<p class="note">Questo movimento non c'è più e non risulta eliminato da te: può essere andato perso in un salvataggio.</p><button type="button" class="sm pri" data-rm="${esc(x.id)}">Rimetti ${miss.length>1?'questi movimenti':'il movimento'}</button>`:missOld?`<p class="note">Questo movimento non c'è più e non risulta eliminato da te. Era registrato prima di questo aggiornamento, quindi non ho la copia completa: se veniva da una notifica, ripescalo da Notifiche → «Rileggi le notifiche già arrivate»; altrimenti reinseriscilo.</p>`:''}</div></details></li>`}).join('')}</ul>`:'<p class="note">Nessuna modifica registrata ancora.</p>'}</div>
    <div class="grid2"><div class="card"><h2>Movimenti eliminati <span class="note">(${mov.length})</span></h2>${mov.length?`<ul class="list">${mov.map(li).join('')}</ul>`:'<p class="note">Nessuno.</p>'}</div>
    <div class="card"><h2>Notifiche scartate <span class="note">(${not.length})</span></h2>${not.length?`<ul class="list">${not.map(li).join('')}</ul>`:'<p class="note">Nessuna.</p>'}</div></div>
    <p class="note">Qui restano gli ultimi 100 elementi. «Ripristina» rimette il movimento nel suo mese; «Rimetti da confermare» riporta la notifica tra quelle da confermare.</p>`;
