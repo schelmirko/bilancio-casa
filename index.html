@@ -245,7 +245,7 @@ const items=()=>Object.values(years).flat();
 function months(){const out=[];if(!cfg)return out;let m=cfg.meseIniziale;while(m<=cfg.meseFinale){out.push(m);m=addM(m,1)}return out}
 function compute(){
   const by={};for(const it of items()){const o=((by[it.m]??={})[it.c]??={a:0,p:0,n:0,x:0,u:0,cs:0,pr:0});if(it.cash&&!it.p)o.cs+=it.a;if(it.pre&&!it.p)o.pr+=it.a;if(it.c==='anticipo'){o.n++;continue}/* anticipo per altri: soldi che torneranno, non toccano previsioni né analisi */if(it.c==='prelievo'){o.n++;if(it.ric)o[it.p?'p':'a']+=it.a;else if(it.uo)o.u+=it.a;continue}/* il saldo previsto è conto + contanti: prelievi e versamenti spostano soldi (neutri), i ricevuti entrano, uo esce */if(it.uso){o.u+=it.a;o.n++;continue}/* uso: contanti spesi per casa invece di versarli */o[it.p?'p':'a']+=it.a;o.n++;if(it.x&&!it.p)o.x+=it.a}/* x: già pagato prima dell'inizio, conta nel budget ma non nel saldo */
-  const ANT={};for(const c of BUD){if(c==='ferie')continue;let pend=0,py='';for(const m of months()){if(m.slice(0,4)!==py){pend=0;py=m.slice(0,4)}const x=by[m]?.[c];if(x&&x.p>0){(ANT[c]??={})[m]=pend;pend=0}else if(x)pend+=x.a}}/* spese fatte prima del mese del budget, stesso anno */
+  const ANT={};for(const c of ['regali']){/* solo Gifts: per Cooking/Auction House i mesi senza previsione di budget facevano scalare il budget corrente */let pend=0,py='';for(const m of months()){if(m.slice(0,4)!==py){pend=0;py=m.slice(0,4)}const x=by[m]?.[c];if(x&&x.p>0){(ANT[c]??={})[m]=pend;pend=0}else if(x)pend+=x.a}}/* spese fatte prima del mese del budget, stesso anno */
   let bal=+cfg.saldoIniziale||0;const res=[];
   for(const m of months()){
     const cats={};let ent=0,usc=0,unconf=0;
@@ -414,7 +414,7 @@ function quickAdd(pre,dflt,isPrev){pre=typeof pre==='string'?pre:'spesa';dflt=df
 
 /* budget del mese: quanto resta (budget − speso; per le ferie anche lo sforamento di spesa ed extra) */
 /* spese a budget fatte in mesi senza budget (es. regalo a ottobre, budget a dicembre): scalano il primo budget successivo dello stesso anno */
-function budAnt(m,c){if(c==='ferie')return{sum:0,its:[]};const y=m.slice(0,4),hasB=mm=>items().some(i=>i.p&&i.c===c&&i.m===mm&&i.a>0);if(!hasB(m))return{sum:0,its:[]};
+function budAnt(m,c){if(c!=='regali')return{sum:0,its:[]};const y=m.slice(0,4),hasB=mm=>items().some(i=>i.p&&i.c===c&&i.m===mm&&i.a>0);if(!hasB(m))return{sum:0,its:[]};
   let from=y+'-01';for(let mm=addM(m,-1);mm>=y+'-01';mm=addM(mm,-1)){if(hasB(mm)){from=addM(mm,1);break}}
   const its=items().filter(i=>!i.p&&!i.uso&&i.c===c&&i.m>=from&&i.m<m&&!hasB(i.m));return{sum:its.reduce((t,i)=>t+i.a,0),its}}
 function budLeft(m,c){const s=k=>items().filter(i=>i.m===m&&i.c===k&&!i.uso),P=k=>s(k).filter(i=>i.p).reduce((t,i)=>t+i.a,0),A=k=>s(k).filter(i=>!i.p).reduce((t,i)=>t+i.a,0);
