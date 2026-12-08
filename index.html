@@ -325,7 +325,7 @@ function renderTop(R){
      <p class="note" style="margin:8px 0 2px"><b>Da entrare</b></p>${lst(inL)}<p class="note" style="margin:8px 0 2px"><b>Da uscire</b></p>${lst(outL)}
      ${c.m===CUR?`<p class="note" style="margin-top:8px">Conto oggi ${eurS(sa)}${tq?' + contanti in tasca '+eurS(tq):''} + da entrare ${eurS(inN)} − da uscire ${eurS(outN)} = ${eurS(sa+tq+inN-outN)}${Math.abs(chk)<0.01?' ✓ torna con il saldo previsto.':` · il saldo previsto è ${eurS(c.fin)}: la differenza di ${eurS(Math.abs(chk))} di solito viene da movimenti confermati con data uguale o precedente a quella del saldo iniziale, che vanno aperti e segnati «già compreso nel saldo iniziale».${(()=>{const b=items().filter(i=>!i.p&&!i.x&&i.g&&i.g<=(cfg.saldoData||'')&&i.m>=cfg.meseIniziale&&i.c!=='prelievo');return b.length?' Da controllare: '+b.map(i=>esc((i.d||CN[i.c])+' '+i.g.slice(8)+'/'+i.g.slice(5,7))).join(', ')+'.':''})()}`}</p>`:''}</details>
     <details><summary style="cursor:pointer;min-height:32px">Pagamenti fissi ancora da fare (${pend.length})</summary>${pend.length?`<ul class="up">${pend.map(i=>`<li><span>${esc(dd(i))}</span><span>${esc(i.d||CN[i.c])}</span><span class="num ${isIn(i)?'pos':''}">${isIn(i)?'+':'−'}${eur(i.a)}</span></li>`).join('')}</ul>`:'<p class="note">Tutto pagato e confermato.</p>'}</details>
-    <p style="margin:10px 0 0"><a href="#notifiche">Notifiche da confermare${queue.length?' <span class="badge">'+queue.length+'</span>':''}</a></p></div>${budHtml}`;
+    <p style="margin:10px 0 0"><a href="#notifiche">Notifiche da confermare${queue.length?' <span class="badge">'+queue.length+'</span>':''}</a></p></div>${rischiHtml(R)}${budHtml}`;
   $('glance').querySelectorAll('[data-qa]').forEach(b=>b.onclick=()=>quickAdd(b.dataset.qa));
   $('nperm')&&($('nperm').onclick=()=>Notification.requestPermission().then(()=>{notifScad(true);render()}));
   $('glance').querySelectorAll('[data-ab]').forEach(b=>b.onclick=()=>{const [h,id]=b.dataset.ab.split('|');antBack(id,h)});
@@ -608,6 +608,7 @@ function renderImpost(){
    <form id="sf" class="form"><div><label for="si">Saldo iniziale €</label><input id="si" inputmode="decimal" value="${String(cfg.saldoIniziale).replace('.',',')}"></div><div><label for="sdt">Data del saldo iniziale</label><input id="sdt" type="date" value="${cfg.saldoData||''}"></div>
    <div><label for="smi">Primo mese</label><input id="smi" type="month" value="${cfg.meseIniziale}"></div>
    <div><label for="smf">Ultimo mese</label><input id="smf" type="month" value="${cfg.meseFinale}"></div>
+   <div><label for="ssg">Avvisami se il saldo previsto scende sotto €</label><input id="ssg" inputmode="decimal" value="${String(soglia()).replace('.',',')}"></div>
    <label class="chk"><input type="checkbox" id="scp" checked> Copia le previsioni dell'anno prima nei mesi aggiunti</label>
    <button class="pri" type="submit">Salva</button></form>
    <h2 style="margin-top:22px">Collegamento al foglio Google</h2>
@@ -640,7 +641,7 @@ function renderImpost(){
   $('sf').onsubmit=e=>{e.preventDefault();const s=num($('si').value),a=$('smi').value,b=$('smf').value;if(isNaN(s)||!a||!b||a>b)return;
     if($('scp').checked&&b>cfg.meseFinale){let m=addM(cfg.meseFinale,1);while(m<=b){const src=addM(m,-12);items().filter(i=>i.m===src&&i.p).forEach(i=>{const y=m.slice(0,4);(years[y]??=[]).push({...i,id:uid(),m})});m=addM(m,1)}
       new Set(Object.keys(years)).forEach(y=>{if(y>cfg.meseFinale.slice(0,4)||y===b.slice(0,4))saveYear(y)})}
-    Object.assign(cfg,{saldoIniziale:s,meseIniziale:a,meseFinale:b,saldoData:$('sdt').value||cfg.saldoData});saveCfg();toast('Impostazioni salvate');render()};
+    Object.assign(cfg,{saldoIniziale:s,meseIniziale:a,meseFinale:b,saldoData:$('sdt').value||cfg.saldoData});{const g=num($('ssg').value);if(!isNaN(g))cfg.soglia=g}saveCfg();toast('Impostazioni salvate');render()};
   $('shx').onclick=()=>{if(!confirm('Scollegare questo dispositivo dal foglio? I dati restano nel foglio.'))return;localStorage.removeItem(LS.url);localStorage.removeItem(LS.key);localStorage.removeItem(LS.cache);location.reload()};
   if($('caf')){const fill=()=>{const o=$('cav').selectedOptions[0];$('caa').value=String(+o.dataset.a).replace('.',',')};$('cav').onchange=fill;fill();
     $('caf').onsubmit=e=>{e.preventDefault();const k=$('cav').value,a=num($('caa').value),from=$('cam').value||CUR;if(!(a>0)){$('cam2').textContent='Inserisci un importo valido.';return}
@@ -697,6 +698,20 @@ function autoFissi(){if(!cfg)return;let n=0;const touched=new Set(),conf=[];
 function saldoOggi(){const from=cfg.saldoData||cfg.meseIniziale+'-00';let b=+cfg.saldoIniziale||0;
   for(const i of items()){if(i.p||i.x||i.cash||i.pre||i.uso||i.ric||i.uo||i.m<cfg.meseIniziale)continue;const d=i.g||(i.m<CUR?i.m+'-28':i.m===CUR?TODAY:'9999');if(d<=from||d>TODAY)continue;if(i.c==='anticipo'){if(i.rf==='cash')continue;b+=i.rf?i.a:-i.a;continue}b+=INC.has(i.c)||i.rv?i.a:-i.a}
   return Math.round(b*100)/100}
+/* mesi a rischio: andamento giorno per giorno del saldo previsto (conto + contanti). Movimenti con data nel loro giorno; il resto delle uscite (budget e voci senza data) distribuito sul mese, le entrate senza data contate a fine mese (prudente) */
+function soglia(){const v=+cfg.soglia;return cfg.soglia==null||isNaN(v)?100:v}
+function rischi(R){const S=soglia(),out=[],H={};for(const i of items())if(!i.p&&i.g){const k=i.c+'|'+(i.d||'').trim().toLowerCase();if(!H[k]||i.g>H[k])H[k]=i.g}/* giorno abituale: data dell'ultima volta che la stessa voce è stata confermata */
+  const gday=i=>i.g?+i.g.slice(8):(H[i.c+'|'+(i.d||'').trim().toLowerCase()]?+H[i.c+'|'+(i.d||'').trim().toLowerCase()].slice(8):0);
+  for(const r of R){if(r.m<CUR)continue;const [Y,M]=r.m.split('-').map(Number),last=new Date(Y,M,0).getDate(),cur=r.m===CUR,d0=cur?Math.min(last,+TODAY.slice(8)):1;
+    const st=cur?saldoOggi()+preState(CUR).tasca:r.ini,ins={},outs={};let D=0;
+    let Ui=0;for(const i of items()){if(i.m!==r.m||i.x||BUD.has(i.c)||i.c==='anticipo'||i.c==='contanti'||(i.c==='prelievo'&&!i.ric&&!i.uo))continue;const gd=gday(i);if(!gd){if((INC.has(i.c)||i.ric)&&(i.p||!cur))Ui+=i.a;continue}if(cur&&!i.p&&(!i.g||i.g<=TODAY))continue;
+      const d=Math.max(d0,Math.min(last,gd)),inc=INC.has(i.c)||i.ric;if(inc){ins[d]=(ins[d]||0)+i.a;D+=i.a}else{outs[d]=(outs[d]||0)+i.a;D-=i.a}}
+    const res=r.fin-st-D-Ui,sp=res<0?res/(last-d0+1):0;let b=st,low=Infinity,ld=d0;
+    for(let d=d0;d<=last;d++){b+=sp-(outs[d]||0);if(b<low){low=b;ld=d}b+=ins[d]||0;if(d===last)b+=Ui+(res>0?res:0)}
+    if(r.fin<low){low=r.fin;ld=last}low=Math.round(low);if(low<S)out.push({m:r.m,low,day:ld,fin:r.fin,neg:low<0})}
+  return out}
+function rischiHtml(R){const L=rischi(R);if(!L.length)return'';const S=soglia(),row=x=>`<li><span>${esc(mLab(x.m))}</span><span>${x.neg?'<b class="neg">non copri i costi</b>':'margine stretto'} · verso il ${x.day}: <b class="${x.neg?'neg':''}" style="white-space:nowrap">${eurS0(x.low)}</b></span><span class="num note">fine mese ${eurS0(x.fin)}</span></li>`;
+  return `<div class="card alr"><h3>⚠️ Mesi a rischio (${L.length})</h3><p class="note" style="margin-top:0">Mesi in cui, con le spese previste, il saldo (conto + contanti) scende sotto ${eurS0(S)} o va in rosso. Il punto più basso segue le date dei pagamenti (se una voce non ha data uso il giorno dell'ultima volta che l'hai confermata); le entrate mai datate le conto a fine mese, per prudenza, e budget e altre spese senza data sono distribuiti sul mese.</p><ul class="up">${L.slice(0,6).map(row).join('')}</ul>${L.length>6?`<details><summary class="note" style="cursor:pointer">Altri ${L.length-6} mesi</summary><ul class="up">${L.slice(6).map(row).join('')}</ul></details>`:''}<p class="note">Soglia di avviso modificabile in Impostazioni.</p></div>`}
 function cashMonth(m){return items().some(i=>i.c==='contanti'&&i.p&&i.m===m)}
 function cashState(m){const its=items().filter(i=>i.m===m&&(i.c==='contanti'||i.cash&&!i.p)),sum=f=>its.filter(f).reduce((s,i)=>s+i.a,0);
   const P=sum(i=>i.c==='contanti'&&i.p),U=sum(i=>!i.p&&(i.uso||i.cash)),D=sum(i=>i.c==='contanti'&&!i.p&&!i.uso);return{P,U,D,left:Math.max(0,Math.round((P-U-D)*100)/100),its}}
