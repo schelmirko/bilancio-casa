@@ -175,6 +175,7 @@ a{color:#ffd100}
 .q-e{border-color:#a335ee;box-shadow:inset 0 0 0 1px #000,inset 0 0 8px rgb(0 0 0/.9),0 0 6px rgb(163 53 238/.45)}
 .q-l{border-color:#ff8000;box-shadow:inset 0 0 0 1px #000,inset 0 0 8px rgb(0 0 0/.9),0 0 6px rgb(255 128 0/.45)}
 .alr{border-color:#ff8000;margin-bottom:14px}.alr p{display:flex;gap:10px;align-items:center;margin:0 0 8px;font-weight:600;color:#ffd38a}.alr p.late{color:#ff8a7a}.alr .ico{margin-right:0}
+#syncov{position:fixed;inset:0;z-index:20;display:none;align-items:flex-start;justify-content:center;background:rgb(0 0 0/.35);padding-top:calc(env(safe-area-inset-top) + 120px)}#syncov span{background:#0a1230;border:2px solid #ffd100;border-radius:10px;padding:10px 16px;color:#fff3d0;font-weight:700}
 [hidden]{display:none!important}
 .foot{text-align:center;color:var(--mut);font-size:13px;padding:18px 12px calc(18px + env(safe-area-inset-bottom))}
 @media(prefers-reduced-motion:no-preference){.bar{transition:width .3s}}
@@ -259,7 +260,7 @@ function saveYear(y){const data={items:years[y]||[]};saving[y]=(saving[y]||Promi
 let cfgP=Promise.resolve();function saveCfg(){const d=JSON.parse(JSON.stringify(cfg));cfgP=cfgP.then(()=>put('config/main',d)).catch(showErr);return cfgP}
 let trash=[],tP=Promise.resolve();function saveTrash(){const d={items:trash};tP=tP.then(()=>put('cestino/main',d)).catch(showErr);return tP}
 let qP=Promise.resolve();function saveQueue(){const d={items:queue};qP=qP.then(()=>put('coda/main',d)).catch(showErr);return qP}
-function showErr(e){$('status').innerHTML='<p class="msg">Salvataggio non riuscito ('+esc(e?.code||e?.message||e)+'). Ricarica la pagina prima di continuare.</p>'}
+function showErr(e){toast('Non salvato nel foglio ('+(e?.message||e)+'): resta sul telefono e lo rimando da solo appena possibile.')}
 /* cronologia: ogni gruppo di modifiche fatto nello stesso istante diventa un'azione annullabile */
 let hist=[],hP=Promise.resolve(),tx=null,nolog=false;
 function saveHist(){const d={items:hist};hP=hP.then(()=>put('storico/main',d)).catch(showErr);return hP}
@@ -272,7 +273,7 @@ function commitTx(){const t=tx;tx=null;if(!t||(!t.before.length&&!t.after.length
   else if(t.before.length===1&&aft.length===1&&t.before[0].p&&!aft[0].p)desc='Confermato: '+nm(aft[0])+(Math.abs(t.before[0].a-aft[0].a)>.005?' (previsti '+eur(t.before[0].a)+')':'');
   else if(t.before.length===1&&aft.length===1)desc='Modificato: '+nm(t.before[0])+' → '+nm(aft[0]);
   else desc='Modificati '+(t.before.length+aft.length)+' movimenti';
-  hist=[{id:uid(),ts:new Date().toISOString(),desc,before:t.before,after:t.after},...hist].slice(0,60);saveHist();if(view==='cestino')render()}
+  hist=[{id:uid(),ts:new Date().toISOString(),desc,before:t.before,after:t.after,full:aft.map(x=>({...x}))},...hist].slice(0,300);saveHist();if(view==='cestino')render()}
 function undoHist(id){const h=hist.find(x=>x.id===id);if(!h)return;nolog=true;try{h.after.forEach(i=>removeItem(i));h.before.forEach(b=>{if(!items().some(x=>x.id===b.id))putItem({...b})})}finally{nolog=false}
   hist=hist.filter(x=>x.id!==id);saveHist();toast('Annullato: '+h.desc);render()}
 function putItem(it){const y=it.m.slice(0,4);(years[y]??=[]).push(it);saveYear(y);txRec('add',it)}
@@ -543,13 +544,17 @@ function renderNotifiche(){
 function renderCestino(){const mov=trash.filter(t=>t.tipo!=='notifica'),not=trash.filter(t=>t.tipo==='notifica');const dd=d=>esc(String(d||'').split('-').reverse().join('/'));
   const li=t=>t.tipo==='notifica'?`<li><span class="d">${esc(t.merch||'Esercente non letto')}<small>notifica del ${dd(t.g)} · scartata il ${dd(t.del)}</small></span><span class="num neg">${eur(-t.a)}</span><span class="acts"><button type="button" class="sm" data-rs="${esc(t.id)}">Rimetti da confermare</button></span></li>`
     :`<li><span class="d">${esc(t.d||CN[t.c])}<small>${esc(CN[t.c])} · ${esc(mLab(t.m))}${t.p?' · previsione':''} · eliminato il ${dd(t.del)}</small></span><span class="num ${INC.has(t.c)?'pos':''}">${eur(INC.has(t.c)?t.a:-t.a)}</span><span class="acts"><button type="button" class="sm" data-rs="${esc(t.id)}">Ripristina</button></span></li>`;
-  const hh=hist.slice(0,30);const tm=x=>{const d=new Date(x.ts);return d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})};
+  const hh=hist.slice(0,100);const tm=x=>{const d=new Date(x.ts);return d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})};
   $('v-cestino').innerHTML=`<div class="card" style="margin-bottom:20px"><h2>Ultime modifiche</h2><p class="note">Ogni modifica si può annullare: il movimento torna com'era prima (per esempio una conferma torna previsione).</p>
-   ${hh.length?`<ul class="list">${hh.map(x=>`<li><span class="d">${esc(x.desc)}<small>${esc(tm(x))}</small></span><span></span><span class="acts"><button type="button" class="sm" data-un="${esc(x.id)}">Annulla</button></span></li>`).join('')}</ul>`:'<p class="note">Nessuna modifica registrata ancora.</p>'}</div>
+   ${hh.length?`<ul class="list">${hh.map(x=>{const ids=new Set(items().map(i=>i.id)),tids=new Set(trash.map(t=>t.id)),miss=(x.full||[]).filter(i=>!ids.has(i.id)&&!tids.has(i.id)&&!hist.some(h=>h.ts>x.ts&&h.before.some(b=>b.id===i.id)));
+     const row=(i,s)=>`<div class="note">${s} ${esc(i.d||CN[i.c])} · ${esc(CN[i.c])} · ${esc(i.g?i.g.split('-').reverse().join('/'):mLab(i.m))}${i.p?' · previsto':''} · <b>${eur(i.a)}</b></div>`;
+     return `<li style="display:block"><details><summary style="cursor:pointer;list-style:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center"><span class="d">${esc(x.desc)}${miss.length?' <span class="flag">· non più presente</span>':''}<small>${esc(tm(x))} · tocca per i dettagli</small></span><span class="acts"><button type="button" class="sm" data-un="${esc(x.id)}">Annulla</button></span></summary>
+      <div style="padding:6px 0 4px">${x.before.map(i=>row(i,'Prima:')).join('')}${(x.full||[]).map(i=>row(i,x.before.length?'Dopo:':'Aggiunto:')).join('')}${miss.length?`<p class="note">Questo movimento non c'è più e non risulta eliminato da te: può essere andato perso in un salvataggio.</p><button type="button" class="sm pri" data-rm="${esc(x.id)}">Rimetti ${miss.length>1?'questi movimenti':'il movimento'}</button>`:''}</div></details></li>`}).join('')}</ul>`:'<p class="note">Nessuna modifica registrata ancora.</p>'}</div>
    <div class="grid2"><div class="card"><h2>Movimenti eliminati <span class="note">(${mov.length})</span></h2>${mov.length?`<ul class="list">${mov.map(li).join('')}</ul>`:'<p class="note">Nessuno.</p>'}</div>
    <div class="card"><h2>Notifiche scartate <span class="note">(${not.length})</span></h2>${not.length?`<ul class="list">${not.map(li).join('')}</ul>`:'<p class="note">Nessuna.</p>'}</div></div>
    <p class="note">Qui restano gli ultimi 100 elementi. «Ripristina» rimette il movimento nel suo mese; «Rimetti da confermare» riporta la notifica tra quelle da confermare.</p>`;
-  $('v-cestino').querySelectorAll('[data-un]').forEach(b=>b.onclick=()=>undoHist(b.dataset.un));
+  $('v-cestino').querySelectorAll('[data-un]').forEach(b=>b.onclick=e=>{e.preventDefault();undoHist(b.dataset.un)});
+  $('v-cestino').querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const h=hist.find(x=>x.id===b.dataset.rm);if(!h)return;const ids=new Set(items().map(i=>i.id));let n=0;(h.full||[]).forEach(i=>{if(!ids.has(i.id)){putItem({...i});n++}});toast('Rimessi '+n+' movimenti');render()});
   $('v-cestino').querySelectorAll('[data-rs]').forEach(b=>b.onclick=()=>{const t=trash.find(x=>x.id===b.dataset.rs);if(!t)return;const{del,tipo,...it}=t;
     if(tipo==='notifica'){it.dup=isDup(it);queue.push(it);saveQueue()}else putItem(it);trash=trash.filter(x=>x.id!==t.id);saveTrash();toast('Ripristinato: '+(it.d||it.merch||CN[it.c]));render()})}
 function qCard(q){return `<div class="q${!q.c||q.dup?' dub':''}" data-q="${esc(q.id)}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(q.merch||'Esercente non letto')}</b><span class="num neg">${eur(-q.a)}</span></div>
@@ -739,9 +744,14 @@ function render(){if(!cfg)return;const R=compute();renderTop(R);$('qn').hidden=!
 const LS={url:'bil-url',key:'bil-key',cache:'bil-cache'};
 let SURL=localStorage.getItem(LS.url)||'',SKEY=localStorage.getItem(LS.key)||'',docs={},notifRows=[],pending=0;
 async function apiGet(){const r=await fetch(SURL+'?op=load&k='+encodeURIComponent(SKEY),{cache:'no-store'});const j=await r.json();if(!j.ok)throw new Error(j.err||'errore');return j}
-async function put(path,data){docs[path]=data;saveCache();pending++;
-  try{const r=await fetch(SURL,{method:'POST',body:JSON.stringify({k:SKEY,op:'set',path,data})});const j=await r.json();if(!j.ok)throw new Error(j.err||'salvataggio rifiutato')}
+/* salvataggi non riusciti: restano sul telefono (bil-dirty), vengono rimandati e il caricamento dal foglio non li sovrascrive */
+let dirty={};try{dirty=JSON.parse(localStorage.getItem('bil-dirty')||'{}')}catch{}
+const saveDirty=()=>{try{localStorage.setItem('bil-dirty',JSON.stringify(dirty))}catch{}};
+async function send(path,data){const r=await fetch(SURL,{method:'POST',body:JSON.stringify({k:SKEY,op:'set',path,data})});const j=await r.json();if(!j.ok)throw new Error(j.err||'salvataggio rifiutato')}
+async function put(path,data){docs[path]=data;dirty[path]=data;saveDirty();saveCache();pending++;
+  try{await send(path,data);if(dirty[path]===data){delete dirty[path];saveDirty()}}
   finally{pending--}}
+let flushing=false;async function flushDirty(){if(flushing)return 0;flushing=true;let left=0;try{for(const k of Object.keys(dirty)){const d=dirty[k];try{await send(k,d);if(dirty[k]===d){delete dirty[k];saveDirty()}}catch{left=1;break}}}finally{flushing=false}return left}
 function saveCache(){try{localStorage.setItem(LS.cache,JSON.stringify({docs,notifRows}))}catch{}}
 function applyDocs(){const c=docs['config/main'];cfg=c?{regole:DEF_RULES,saldiReali:{},...JSON.parse(JSON.stringify(c))}:null;
   const y={};for(const k in docs)if(k.startsWith('anni/'))y[k.slice(5)]=JSON.parse(JSON.stringify(docs[k].items||[]));years=y;
@@ -782,12 +792,14 @@ function notifScad(force){if(!('Notification' in window)||Notification.permissio
     navigator.serviceWorker?.ready.then(r=>r.showNotification('Lo Scrigno del Focolare',{body:x.t,icon:'icon-192.png',badge:'icon-192.png',tag:x.k})).catch(()=>{try{new Notification('Lo Scrigno del Focolare',{body:x.t,icon:'icon-192.png'})}catch{}})}}
 /* una tantum: con il saldo "conto + contanti" i contanti futuri sono entrate previste, non versamenti */
 function migrCash3(){if(!cfg||cfg.cash3)return;const ys=new Set();for(const i of items())if(i.c==='prelievo'&&i.rv&&i.p&&i.m>CUR){delete i.rv;i.ric=1;i.d='Contanti ricevuti previsti';ys.add(i.m.slice(0,4))}cfg.cash3=1;saveCfg();ys.forEach(y=>saveYear(y))}
-function boot(){if(!cfg){showEmpty();return}if(!loaded){loaded=true;$('status').innerHTML='';route();setTimeout(autoFissi,300);setTimeout(()=>notifScad(false),1500)}else if(!$('dlg').open)render()}
-let refreshing=false;
-async function refresh(force){if(refreshing||pending>0||(!force&&$('dlg').open))return;refreshing=true;
-  try{const j=await apiGet();if(pending>0)return;docs=j.dati||{};notifRows=j.notifiche||[];saveCache();applyDocs();if(cfg&&!cfg.cash2)migrCash();if(cfg&&!cfg.cash3)migrCash3();boot();if(!force)syncSheet(false);if(!loaded&&!cfg)return}
-  catch(e){if(!loaded)$('status').innerHTML='<p class="msg">Non riesco a raggiungere il foglio Google ('+esc(e.message||e)+'). Controlla la connessione; se il problema resta, in Impostazioni puoi cambiare collegamento.</p>'}
-  finally{refreshing=false}}
+function boot(){if(!cfg){showEmpty();return}if(!loaded){loaded=true;$('status').innerHTML='';route();setTimeout(()=>notifScad(false),1500)}else if(!$('dlg').open)render()}
+let refreshing=false,fresh=false,autoDone=false,hiddenAt=0;
+/* finché i dati non sono aggiornati dal foglio blocco i tocchi: così non si salva mai sopra dati vecchi (es. un movimento aggiunto da un altro telefono) */
+function syncOv(on){let o=$('syncov');if(!o){o=document.createElement('div');o.id='syncov';o.innerHTML='<span>⟳ Aggiorno i dati dal foglio…</span>';document.body.appendChild(o)}o.style.display=on?'flex':'none'}
+async function refresh(force,block){if(refreshing||pending>0||(!force&&$('dlg').open))return;refreshing=true;if(block&&loaded)syncOv(true);
+  try{if(Object.keys(dirty).length)await flushDirty();const j=await apiGet();if(pending>0)return;docs={...(j.dati||{}),...dirty};notifRows=j.notifiche||[];saveCache();applyDocs();fresh=true;if(cfg&&!cfg.cash2)migrCash();if(cfg&&!cfg.cash3)migrCash3();boot();if(cfg&&!autoDone){autoDone=true;setTimeout(autoFissi,300)}if(!force)syncSheet(false);if(!loaded&&!cfg)return}
+  catch(e){if(!loaded)$('status').innerHTML='<p class="msg">Non riesco a raggiungere il foglio Google ('+esc(e.message||e)+'). Controlla la connessione; se il problema resta, in Impostazioni puoi cambiare collegamento.</p>';else if(block)toast('Foglio non raggiungibile: vedi i dati dell\'ultima apertura. Quello che inserisci resta sul telefono e lo invio appena possibile.')}
+  finally{refreshing=false;syncOv(false)}}
 function showSetup(msg){$('home').hidden=true;$('status').innerHTML=`<div class="card" style="max-width:560px"><h2>Collega il tuo foglio Google</h2>
   <p class="note">Si fa una volta sola per dispositivo. Indirizzo e parola segreta restano solo su questo dispositivo.</p>
   <form id="setf" class="form" style="grid-template-columns:1fr"><div><label for="setu">Indirizzo dello script (finisce con /exec)</label><input id="setu" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(SURL)}"></div>
@@ -799,9 +811,9 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 (async()=>{
   if(!SURL||!SKEY){showSetup();return}
   try{const c=JSON.parse(localStorage.getItem(LS.cache)||'null');if(c?.docs){docs=c.docs;notifRows=c.notifRows||[];applyDocs();if(cfg)boot()}}catch{}
-  await refresh(false);
+  await refresh(false,true);
   setInterval(()=>{if(document.visibilityState==='visible')refresh(false)},60000);
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh(false)});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){hiddenAt=Date.now();return}refresh(false,Date.now()-hiddenAt>30000)});
 })();
 }
 </script>
