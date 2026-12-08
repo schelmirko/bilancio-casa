@@ -249,7 +249,7 @@ function compute(){
   for(const m of months()){
     const cats={};let ent=0,usc=0,unconf=0;
     for(const [c] of CATS){const x=by[m]?.[c];if(!x){cats[c]={v:0,a:0,p:0};continue}
-      let v,u;if(c==='prelievo'){v=x.a+x.p;ent+=v;usc+=x.u;cats[c]={v,a:x.a,p:x.p,u:false,net:v,nu:x.u};continue}if(c==='contanti'){const cu=x.u+Object.values(by[m]).reduce((t,o)=>t+(o.cs||0),0);v=m<CUR?x.a:x.a+Math.max(0,x.p-cu-x.a);u=false}else if(BUD.has(c)){v=x.a>0?(m<CUR?x.a:Math.max(x.a,x.p)):x.p;u=m<CUR&&!(x.a>0)&&x.p>0}else{v=x.a+x.p;u=m<CUR&&x.p>0}if(u)unconf++;
+      let v,u;if(c==='prelievo'){v=x.a+x.p;ent+=v;usc+=x.u;cats[c]={v,a:x.a,p:x.p,u:false,net:v,nu:x.u};continue}if(c==='contanti'){const cu=x.u+Object.values(by[m]).reduce((t,o)=>t+(o.cs||0),0);v=m<CUR?x.a:x.a+Math.max(0,x.p-cu-x.a);u=false}else if(BUD.has(c)){v=m<CUR?x.a:Math.max(x.a,x.p);u=false}/* budget (regola di Mirko 8/12): mese in corso e futuri = budget intero o lo speso se più alto; a mese finito = speso reale, anche 0 */else{v=x.a+x.p;u=m<CUR&&x.p>0}if(u)unconf++;
       const net=INC.has(c)?v-x.x:Math.max(0,v-x.x-x.cs);cats[c]={v,a:x.a,p:x.p,u,net};INC.has(c)?ent+=net:usc+=net}/* x: già compreso nel saldo iniziale: conta nelle analisi, non nel saldo *//* pr: pagato coi contanti già prelevati, il conto è già sceso al prelievo *//* cs: pagato coi contanti da versare, non esce dal conto */
     const F=cats.ferie;if(F.p>0&&m>=CUR){/* ferie: integra spesa ed extra, lo sforamento di queste scala dal budget ferie */
       const ov=Math.max(0,cats.spesa.a-cats.spesa.p)+Math.max(0,cats.extra.a-cats.extra.p),nv=Math.max(F.a,F.p-ov);usc+=nv-F.v;F.net=(F.net||0)+nv-F.v;F.v=nv;F.ov=ov}
