@@ -214,16 +214,16 @@ a{color:#ffd100}
 {
 const CATS=[
  ['versamento','Versamento conto comune',1],['aggiuntivo','Versamenti aggiuntivi',1],['contanti','Contanti da versare',1],
- ['affitto','Affitto',0],['tari','Tari',0],['utenze','Utenze (luce e gas)',0],['spesa','Spesa',0],['extra','Extra',0],
- ['abbonamenti','Abbonamenti',0],['rate','Pagamento a rate',0],['altro','Altro',0],['carta','Spese gestione carta',0],['prelievo','Contanti',0],['anticipo','Anticipi per altri',0],['ferie','Ferie',0],['condominio','Condominio',0],['regali','Regali',0]];
+ ['affitto','Affitto',0],['tari','Tari',0],['utenze','Utenze (luce e gas)',0],['spesa','Cooking',0],['extra','Auction House',0],
+ ['abbonamenti','Abbonamenti',0],['tv','Televisione',0],['telecamere','Telecamere',0],['musica','Musica',0],['rate','Pagamento a rate',0],['altro','Altro',0],['carta','Spese gestione carta',0],['prelievo','Contanti',0],['anticipo','Anticipi per altri',0],['ferie','Ferie',0],['condominio','Condominio',0],['regali','Gifts',0]];
 const CN=Object.fromEntries(CATS.map(c=>[c[0],c[1]])),INC=new Set(CATS.filter(c=>c[2]).map(c=>c[0])),OUT=CATS.filter(c=>!c[2]).map(c=>c[0]);
 const BUD=new Set(['spesa','extra','regali','ferie']);/* categorie a budget: il reale sostituisce la previsione del mese */
 const MESI=['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];
 const MESIL=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
-const DEF_RULES=[['esselunga','spesa'],['coop','spesa'],['conad','spesa'],['lidl','spesa'],['carrefour','spesa'],['eurospin','spesa'],['aldi','spesa'],['pam','spesa'],['penny','spesa'],['tigros','spesa'],['iper','spesa'],['bennet','spesa'],['despar','spesa'],['famila','spesa'],['md ','spesa'],['unes','spesa'],['ristorante','extra'],['pizzeria','extra'],['trattoria','extra'],['bar ','extra'],['mcdonald','extra'],['deliveroo','extra'],['glovo','extra'],['just eat','extra'],['amazon','extra'],['ikea','extra'],['netflix','abbonamenti'],['spotify','abbonamenti'],['disney','abbonamenti'],['prelievo','prelievo'],['prelevamento','prelievo'],['atm','prelievo'],['bancomat','prelievo']];
+const DEF_RULES=[['esselunga','spesa'],['coop','spesa'],['conad','spesa'],['lidl','spesa'],['carrefour','spesa'],['eurospin','spesa'],['aldi','spesa'],['pam','spesa'],['penny','spesa'],['tigros','spesa'],['iper','spesa'],['bennet','spesa'],['despar','spesa'],['famila','spesa'],['md ','spesa'],['unes','spesa'],['ristorante','extra'],['pizzeria','extra'],['trattoria','extra'],['bar ','extra'],['mcdonald','extra'],['deliveroo','extra'],['glovo','extra'],['just eat','extra'],['amazon','extra'],['ikea','extra'],['netflix','tv'],['hbo','tv'],['prime video','tv'],['apple','tv'],['ezviz','telecamere'],['spotify','musica'],['disney','tv'],['prelievo','prelievo'],['prelevamento','prelievo'],['atm','prelievo'],['bancomat','prelievo']];
 const $=id=>document.getElementById(id);
 /* icone originali in "slot" con bordo per rarità: comune (grigio), non comune (verde), raro (blu), epico (viola), leggendario (arancio) */
-const ICO={versamento:['🪙','u'],aggiuntivo:['💎','u'],contanti:['💰','u'],prelievo:['💰','u'],anticipo:['🤝','c'],affitto:['🏰','c'],tari:['🗑️','c'],utenze:['⚡','c'],spesa:['🍖','r'],extra:['🧶','r'],abbonamenti:['📜','c'],altro:['🎒','c'],rate:['⛓️','c'],carta:['🔑','c'],ferie:['🗺️','l'],condominio:['🏘️','c'],regali:['🎁','e']};
+const ICO={versamento:['🪙','u'],aggiuntivo:['💎','u'],contanti:['💰','u'],prelievo:['💰','u'],anticipo:['🤝','c'],affitto:['🏰','c'],tari:['🗑️','c'],utenze:['⚡','c'],spesa:['🍖','r'],extra:['🧶','r'],abbonamenti:['📜','c'],tv:['📡','c'],telecamere:['📹','c'],musica:['🎵','c'],altro:['🎒','c'],rate:['⛓️','c'],carta:['🔑','c'],ferie:['🗺️','l'],condominio:['🏘️','c'],regali:['🎁','e']};
 const ic=c=>ICO[c]?`<span class="ico q-${ICO[c][1]}" aria-hidden="true">${ICO[c][0]}</span>`:'';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let PRIV=localStorage.getItem('bil-priv')==='1';
@@ -397,7 +397,7 @@ function renderMese(R){
 /* esercenti e descrizioni già usati: suggeriti mentre scrivi (dai movimenti salvati, i più usati prima) */
 function descList(){const f={};for(const i of items()){const d=(i.d||'').trim();if(!d||i.pj)continue;const k=d.toLowerCase();(f[k]??={d,n:0}).n++}
   return '<datalist id="dlist">'+Object.values(f).sort((a,b)=>b.n-a.n||a.d.localeCompare(b.d)).slice(0,300).map(x=>`<option value="${esc(x.d)}">`).join('')+'</datalist>'}
-function quickAdd(pre,dflt,isPrev){pre=typeof pre==='string'?pre:'spesa';dflt=dflt||TODAY;const qc=['spesa','extra','utenze','abbonamenti','carta','altro','regali','ferie','condominio','affitto','tari','versamento','aggiuntivo'];
+function quickAdd(pre,dflt,isPrev){pre=typeof pre==='string'?pre:'spesa';dflt=dflt||TODAY;const qc=['spesa','extra','utenze','abbonamenti','tv','telecamere','musica','carta','altro','regali','ferie','condominio','affitto','tari','versamento','aggiuntivo'];
   $('dform').innerHTML=`<h2 tabindex="-1" autofocus>${pre==='spesa'?'Nuovo scontrino spesa':pre==='extra'?'Nuova spesa extra':'Nuovo movimento'}</h2><label for="qa">Importo €</label><input id="qa" inputmode="decimal" placeholder="0,00" autocomplete="off">
    <p style="margin:12px 0 4px" class="note">Categoria</p><div class="pills">${qc.map((c,i)=>`<label><input type="radio" name="qc" value="${c}"${c===pre?' checked':''}><span>${esc(CN[c].replace(' (luce e gas)','').replace(' conto comune',''))}</span></label>`).join('')}</div>
    <div class="form" style="margin-top:12px"><div style="grid-column:1/-1"><label for="qd">Descrizione / esercente</label><input id="qd" placeholder="facoltativa" list="dlist" autocomplete="off">${descList()}</div><div><label for="qg">Data</label><input id="qg" type="date" value="${dflt}"></div><label class="chk"><input type="checkbox" id="qp"${isPrev?' checked':''}> È una previsione</label><label class="chk"><input type="checkbox" id="qan"> È un anticipo per qualcun altro (me lo restituirà)</label><label class="chk"><input type="checkbox" id="qx"> Già compreso nel saldo iniziale (conta nelle analisi, non cambia il saldo)</label><label class="chk" id="qcw" hidden><input type="checkbox" id="qcash"> Pagato in contanti (scala dai contanti da versare)</label><label class="chk" id="qpw" hidden><input type="checkbox" id="qpre"> Pagato con i contanti (scala da quelli in tasca)</label><div style="grid-column:1/-1"><label for="qn2">Note</label><textarea id="qn2" placeholder="facoltative, visibili solo aprendo il movimento" style="min-height:70px"></textarea></div></div>
@@ -542,9 +542,10 @@ function parseText(txt,defG){
   return out}
 function isDup(p){return items().some(i=>!i.p&&i.m===p.m&&Math.abs(i.a-p.a)<.005&&((i.d||'').toLowerCase()===p.merch.toLowerCase()||(i.nm||'').toLowerCase()===p.merch.toLowerCase()||i.af))||queue.some(q=>q.g===p.g&&Math.abs(q.a-p.a)<.005&&q.merch===p.merch)}
 /* abbonamenti: la notifica conferma da sola la voce prevista (o già confermata alla data) dello stesso mese. Prima l'importo identico, poi il nome già abbinato in passato (cfg.subAlias), poi le parole del nome */
+const SUBC=new Set(['abbonamenti','tv','telecamere','musica']);/* categorie che si comportano da abbonamento */
 const SUBW=['prime video','primevideo','hbo','max','dazn','now tv','nowtv','apple','google','youtube','paramount','crunchyroll','timvision','tim vision','infinity','sky','audible','kindle','icloud','playstation','xbox','nintendo','disney','netflix','spotify','microsoft','adobe','openai','chatgpt'];
-function subMatch(m,merch,a){const t=String(merch||'').toLowerCase().replace(/\s+/g,' ').trim();const cand=items().filter(i=>i.m===m&&i.c==='abbonamenti'&&!i.an&&!i.nm&&(i.p||i.af));if(!cand.length||!t)return null;
-  const gs=guess(merch),looks=gs?.c==='abbonamenti'||SUBW.some(w=>(' '+t+' ').includes(' '+w)),al=(cfg.subAlias||{})[t];
+function subMatch(m,merch,a){const t=String(merch||'').toLowerCase().replace(/\s+/g,' ').trim();const cand=items().filter(i=>i.m===m&&SUBC.has(i.c)&&!i.an&&!i.nm&&(i.p||i.af));if(!cand.length||!t)return null;
+  const gs=guess(merch),looks=SUBC.has(gs?.c)||SUBW.some(w=>(' '+t+' ').includes(' '+w)),al=(cfg.subAlias||{})[t];
   const txt=i=>(i.d||'').toLowerCase().split(/[^a-zà-ù0-9+]+/).some(w=>w.length>=3&&!['abbonamento','previsione'].includes(w)&&t.includes(w));
   const ex=cand.filter(i=>Math.abs(i.a-a)<.01);if(ex.length){const e=ex.find(i=>al&&i.d===al)||ex.find(txt)||(looks||al?ex[0]:null);if(e)return e}
   if(al){const e=cand.find(i=>i.d===al);if(e)return e}
@@ -624,7 +625,7 @@ function confirmQ(id,bulk){const i=queue.findIndex(x=>x.id===id);if(i<0)return;c
   if(el){q.c=el.querySelector('select').value||q.c;const v=num(el.querySelector('[data-qa]').value);if(v>0)q.a=Math.round(v*100)/100}if(!q.c){if(!bulk)toast('Scegli prima la categoria');return}if(!(q.a>0)){if(!bulk)toast('Scrivi prima l\'importo');return}
   if(el?.querySelector('[data-r]').checked&&q.merch){const key=q.merch.toLowerCase().replace(/\d.*$/,'').trim().split(' ').slice(0,2).join(' ');
     if(key.length>2){cfg.regole=rules().filter(r=>r[0]!==key);cfg.regole.unshift([key,q.c]);saveCfg()}}
-  if(q.c==='abbonamenti'){const sm=subMatch(q.m,q.merch,q.a)||items().find(x=>x.m===q.m&&x.c==='abbonamenti'&&(x.p||x.af)&&!x.an&&Math.abs(x.a-q.a)<.01);if(sm){subConfirm(sm,q);queue.splice(i,1);return}}
+  if(SUBC.has(q.c)){const sm=subMatch(q.m,q.merch,q.a)||items().find(x=>x.m===q.m&&x.c===q.c&&(x.p||x.af)&&!x.an&&Math.abs(x.a-q.a)<.01);if(sm){subConfirm(sm,q);queue.splice(i,1);return}}
   const mp=matchPrev(q.m,q.c,q.a,q.merch);if(mp)removeItem(mp.id);
   putItem({id:uid(),m:q.m,c:q.c,a:q.a,d:mp?mp.d:q.merch,g:q.g});queue.splice(i,1)}
 
@@ -729,7 +730,7 @@ function pasqua(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=
 function festivo(d){const md=isoD(d).slice(5);if(['01-01','01-06','04-25','05-01','06-02','08-15','11-01','12-08','12-25','12-26'].includes(md))return true;const pm=pasqua(d.getFullYear());pm.setDate(pm.getDate()+1);return isoD(pm)===isoD(d)}
 function lavorativo(g){const d=new Date(g+'T12:00:00');while(d.getDay()===0||d.getDay()===6||festivo(d))d.setDate(d.getDate()+1);return isoD(d)}
 function autoFissi(){if(!cfg)return;let n=0;const touched=new Set(),conf=[];
-  for(const y in years)for(const it of years[y]){const FX=cfg.fissi||FIXD;if(!it.p||it.c!=='abbonamenti'||!FX[it.d])continue;
+  for(const y in years)for(const it of years[y]){const FX=cfg.fissi||FIXD;if(!it.p||!SUBC.has(it.c)||!FX[it.d])continue;
     const eff=lavorativo(it.m+'-'+String(FX[it.d]).padStart(2,'0'));if(it.g!==eff){it.g=eff;touched.add(y)}if(eff<=TODAY&&it.m>=cfg.meseIniziale)conf.push(it)}
   touched.forEach(y=>saveYear(y));
   for(const it of conf){const old=removeItem(it.id);if(!old)continue;const nw={...old,af:1};delete nw.p;putItem(nw);n++}
@@ -916,7 +917,7 @@ function scadenze(){const out=[],day=+TODAY.slice(8),[Y,M]=CUR.split('-').map(Nu
     if(day>g)out.push({c:s.c,late:1,k:s.c+'-late',t:CN[s.c]+' non ancora pagato: la scadenza era '+gl+' ('+eur(tot)+').'});
     else if(day>=g-s.pre)out.push({c:s.c,k:s.c+'-pre',t:'Promemoria: '+CN[s.c].toLowerCase()+' da pagare entro '+gl+' ('+eur(tot)+')'+(g-day===0?', scade oggi!':g-day===1?', manca 1 giorno.':', mancano '+(g-day)+' giorni.')})}
   /* altre spese previste non automatiche: in scadenza nei prossimi 3 giorni, passate e non confermate, senza data negli ultimi 7 giorni del mese, mesi precedenti non confermati */
-  const FX=cfg.fissi||FIXD,auto=i=>i.c==='abbonamenti'&&FX[i.d],skip=new Set(['affitto','condominio','prelievo','contanti']);
+  const FX=cfg.fissi||FIXD,auto=i=>SUBC.has(i.c)&&FX[i.d],skip=new Set(['affitto','condominio','prelievo','contanti']);
   const cand=items().filter(i=>i.p&&!BUD.has(i.c)&&!INC.has(i.c)&&!skip.has(i.c)&&!auto(i)&&i.m>=cfg.meseIniziale&&i.m<=CUR);
   const nm=i=>(i.d||CN[i.c])+' '+eur(i.a),dg=g=>+g.slice(8)+' '+MESI[+g.slice(5,7)-1];
   const old=cand.filter(i=>i.m<CUR),late=cand.filter(i=>i.m===CUR&&i.g&&i.g<TODAY),soon=cand.filter(i=>i.m===CUR&&i.g&&i.g>=TODAY&&(new Date(i.g)-new Date(TODAY))/864e5<=3),nod=cand.filter(i=>i.m===CUR&&!i.g&&day>=last-7);
@@ -928,6 +929,13 @@ function scadenze(){const out=[],day=+TODAY.slice(8),[Y,M]=CUR.split('-').map(Nu
 function notifScad(force){if(!('Notification' in window)||Notification.permission!=='granted')return;for(const x of scadenze()){const k='bil-n-'+x.k+'-'+TODAY;if(!force&&localStorage.getItem(k))continue;localStorage.setItem(k,'1');
     navigator.serviceWorker?.ready.then(r=>r.showNotification('Lo Scrigno del Focolare',{body:x.t,icon:'icon-192.png',badge:'icon-192.png',tag:x.k})).catch(()=>{try{new Notification('Lo Scrigno del Focolare',{body:x.t,icon:'icon-192.png'})}catch{}})}}
 /* una tantum: con il saldo "conto + contanti" i contanti futuri sono entrate previste, non versamenti */
+/* 8/12: abbonamenti raggruppati (Televisione, Telecamere, Musica) */
+function migrCat2(){if(!cfg||cfg.cat2)return;const ys=new Set();
+  const to=d=>{d=String(d||'').toLowerCase();return /spotify|apple music|deezer|tidal/.test(d)?'musica':/telecamer|ezviz|cloud cam/.test(d)?'telecamere':/hbo|prime video|primevideo|amazon prime|netflix|apple|disney|now tv|dazn|paramount/.test(d)?'tv':null};
+  for(const y in years)for(const i of years[y]){if(i.c!=='abbonamenti')continue;const n=to(i.d);if(n){i.c=n;ys.add(y)}}
+  for(const q of queue){if(q.c==='abbonamenti'){const n=to(q.merch);if(n)q.c=n}}
+  if(Array.isArray(cfg.regole))cfg.regole=cfg.regole.map(([k,c])=>[k,c==='abbonamenti'?(to(k)||c):c]);
+  cfg.cat2=1;ys.forEach(y=>saveYear(y));saveQueue();saveCfg()}
 function migrCash3(){if(!cfg||cfg.cash3)return;const ys=new Set();for(const i of items())if(i.c==='prelievo'&&i.rv&&i.p&&i.m>CUR){delete i.rv;i.ric=1;i.d='Contanti ricevuti previsti';ys.add(i.m.slice(0,4))}cfg.cash3=1;saveCfg();ys.forEach(y=>saveYear(y))}
 /* riprende da dove eri: app, scheda, mese, filtro e posizione (sessione del browser; in più 30 minuti se Android chiude l'app in background) */
 const UIK='ui-stato';
@@ -943,7 +951,7 @@ let refreshing=false,fresh=false,autoDone=false,hiddenAt=0;
 /* finché i dati non sono aggiornati dal foglio blocco i tocchi: così non si salva mai sopra dati vecchi (es. un movimento aggiunto da un altro telefono) */
 function syncOv(on){let o=$('syncov');if(!o){o=document.createElement('div');o.id='syncov';o.innerHTML='<span>⟳ Aggiorno i dati dal foglio…</span>';document.body.appendChild(o)}o.style.display=on?'flex':'none'}
 async function refresh(force,block){if(refreshing||pending>0||(!force&&$('dlg').open))return;refreshing=true;if(block&&loaded)syncOv(true);
-  try{if(Object.keys(dirty).length)await flushDirty();const j=await apiGet();if(pending>0)return;docs={...(j.dati||{}),...dirty};notifRows=j.notifiche||[];saveCache();applyDocs();fresh=true;if(cfg){scxImport();scxRetry()}if(cfg&&!cfg.cash2)migrCash();if(cfg&&!cfg.cash3)migrCash3();if(cfg&&!cfg.man1){cfg.man1=1;cfg.autoAbbina=false;saveCfg()}boot();if(cfg&&!autoDone){autoDone=true;setTimeout(()=>{autoFissi();rpAuto()},300)}if(!force)syncSheet(false);if(!loaded&&!cfg)return}
+  try{if(Object.keys(dirty).length)await flushDirty();const j=await apiGet();if(pending>0)return;docs={...(j.dati||{}),...dirty};notifRows=j.notifiche||[];saveCache();applyDocs();fresh=true;if(cfg){scxImport();scxRetry()}if(cfg&&!cfg.cash2)migrCash();if(cfg&&!cfg.cash3)migrCash3();if(cfg&&!cfg.cat2)migrCat2();if(cfg&&!cfg.man1){cfg.man1=1;cfg.autoAbbina=false;saveCfg()}boot();if(cfg&&!autoDone){autoDone=true;setTimeout(()=>{autoFissi();rpAuto()},300)}if(!force)syncSheet(false);if(!loaded&&!cfg)return}
   catch(e){if(!loaded)$('status').innerHTML='<p class="msg">Non riesco a raggiungere il foglio Google ('+esc(e.message||e)+'). Controlla la connessione; se il problema resta, in Impostazioni puoi cambiare collegamento.</p>';else if(block)toast('Foglio non raggiungibile: vedi i dati dell\'ultima apertura. Quello che inserisci resta sul telefono e lo invio appena possibile.')}
   finally{refreshing=false;syncOv(false)}}
 function showSetup(msg){$('home').hidden=true;$('status').innerHTML=`<div class="card" style="max-width:560px"><h2>Collega il tuo foglio Google</h2>

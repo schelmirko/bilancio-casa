@@ -265,7 +265,7 @@ const CATS=[
  ['stipendio','Stipendio',1],['bonus','Bonus',1],
  ['affitto','Versamento conto casa',0],['assicurazioni','Assicurazioni',0],['bollo','Bollo',0],['macchina','Macchina',0],
  ['telefonia','Telefonia',0],['tv','Televisione',0],['informatica','Informatica',0],['benzina','Benzina',0],['telepass','Telepass',0],['park','Park',0],['telecamere','Telecamere',0],
- ['wow','WoW',0],['abbonamenti','Abbonamenti',0],['spesa','Spesa',0],['salute','Salute',0],['benessere','Benessere',0],['medicinali','Medicinali',0],['ferie','Ferie',0],['extra','Extra',0],['varie','Varie',0],['imprevisti','Spese indesiderate',0],
+ ['wow','WoW',0],['abbonamenti','Abbonamenti',0],['spesa','Spesa',0],['salute','Salute',0],['benessere','Benessere',0],['medicinali','First Aid',0],['ferie','Ferie',0],['extra','Extra',0],['varie','Varie',0],['imprevisti','Spese indesiderate',0],
  ['amazon','Acquisti Amazon',0],['rate','Pagamento a rate',0],['altro','Altro',0],['etc','Etc',0],['prelievo','Contanti',0],['anticipo','Anticipi per altri',0]];
 const CN=Object.fromEntries(CATS.map(c=>[c[0],c[1]])),INC=new Set(CATS.filter(c=>c[2]).map(c=>c[0])),OUT=CATS.filter(c=>!c[2]).map(c=>c[0]);
 const BUD=new Set(['varie','medicinali','imprevisti']);const BUDX={varie:'amazon'};/* acquisti Amazon: categoria propria ma scalano il budget Varie *//* categorie a budget: il reale sostituisce la previsione del mese */
