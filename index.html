@@ -947,6 +947,9 @@ function migrCat2(){if(!cfg||cfg.cat2)return;const ys=new Set();
   for(const q of queue){if(q.c==='abbonamenti'){const n=to(q.merch);if(n)q.c=n}}
   if(Array.isArray(cfg.regole))cfg.regole=cfg.regole.map(([k,c])=>[k,c==='abbonamenti'?(to(k)||c):c]);
   cfg.cat2=1;ys.forEach(y=>saveYear(y));saveQueue();saveCfg()}
+/* 8/12: utenze (luce, gas e i loro 0,50 €) previste senza data → ultimo giorno del mese (richiesta di Mirko) */
+function migrUt1(){if(!cfg||cfg.ut1)return;const ys=new Set();for(const y in years)for(const i of years[y]){if(i.c!=='utenze'||!i.p||i.g)continue;const [yy,mo]=i.m.split('-').map(Number);i.g=i.m+'-'+String(new Date(yy,mo,0).getDate()).padStart(2,'0');ys.add(y)}
+  cfg.ut1=1;ys.forEach(y=>saveYear(y));saveCfg();if(ys.size)toast('Date di luce e gas impostate a fine mese')}
 function migrCash3(){if(!cfg||cfg.cash3)return;const ys=new Set();for(const i of items())if(i.c==='prelievo'&&i.rv&&i.p&&i.m>CUR){delete i.rv;i.ric=1;i.d='Contanti ricevuti previsti';ys.add(i.m.slice(0,4))}cfg.cash3=1;saveCfg();ys.forEach(y=>saveYear(y))}
 /* riprende da dove eri: app, scheda, mese, filtro e posizione (sessione del browser; in più 30 minuti se Android chiude l'app in background) */
 const UIK='ui-stato';
@@ -962,7 +965,7 @@ let refreshing=false,fresh=false,autoDone=false,hiddenAt=0;
 /* finché i dati non sono aggiornati dal foglio blocco i tocchi: così non si salva mai sopra dati vecchi (es. un movimento aggiunto da un altro telefono) */
 function syncOv(on){let o=$('syncov');if(!o){o=document.createElement('div');o.id='syncov';o.innerHTML='<span>⟳ Aggiorno i dati dal foglio…</span>';document.body.appendChild(o)}o.style.display=on?'flex':'none'}
 async function refresh(force,block){if(refreshing||pending>0||(!force&&$('dlg').open))return;refreshing=true;if(block&&loaded)syncOv(true);
-  try{if(Object.keys(dirty).length)await flushDirty();const j=await apiGet();if(pending>0)return;docs={...(j.dati||{}),...dirty};notifRows=j.notifiche||[];saveCache();applyDocs();fresh=true;if(cfg){scxImport();scxRetry()}if(cfg&&!cfg.cash2)migrCash();if(cfg&&!cfg.cash3)migrCash3();if(cfg&&!cfg.cat2)migrCat2();if(cfg&&!cfg.man1){cfg.man1=1;cfg.autoAbbina=false;saveCfg()}boot();if(cfg&&!autoDone){autoDone=true;setTimeout(()=>{autoFissi();rpAuto()},300)}if(!force)syncSheet(false);if(!loaded&&!cfg)return}
+  try{if(Object.keys(dirty).length)await flushDirty();const j=await apiGet();if(pending>0)return;docs={...(j.dati||{}),...dirty};notifRows=j.notifiche||[];saveCache();applyDocs();fresh=true;if(cfg){scxImport();scxRetry()}if(cfg&&!cfg.cash2)migrCash();if(cfg&&!cfg.cash3)migrCash3();if(cfg&&!cfg.cat2)migrCat2();if(cfg&&!cfg.ut1)migrUt1();if(cfg&&!cfg.man1){cfg.man1=1;cfg.autoAbbina=false;saveCfg()}boot();if(cfg&&!autoDone){autoDone=true;setTimeout(()=>{autoFissi();rpAuto()},300)}if(!force)syncSheet(false);if(!loaded&&!cfg)return}
   catch(e){if(!loaded)$('status').innerHTML='<p class="msg">Non riesco a raggiungere il foglio Google ('+esc(e.message||e)+'). Controlla la connessione; se il problema resta, in Impostazioni puoi cambiare collegamento.</p>';else if(block)toast('Foglio non raggiungibile: vedi i dati dell\'ultima apertura. Quello che inserisci resta sul telefono e lo invio appena possibile.')}
   finally{refreshing=false;syncOv(false)}}
 function showSetup(msg){$('home').hidden=true;$('status').innerHTML=`<div class="card" style="max-width:560px"><h2>Collega il tuo foglio Google</h2>
