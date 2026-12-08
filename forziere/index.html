@@ -279,7 +279,7 @@ const $=id=>document.getElementById(id);
 /* icone originali in "slot" con bordo per rarità: comune (grigio), non comune (verde), raro (blu), epico (viola), leggendario (arancio) */
 const ICO={stipendio:['🪙','u'],bonus:['💎','e'],affitto:['🏰','u'],assicurazioni:['🛡️','r'],auto:['🛡️','r'],infortuni:['🩹','r'],casa:['🏠','r'],tutela:['⚖️','r'],bollo:['📯','c'],macchina:['🔧','c'],
  vodafone:['📱','c'],sky:['📡','c'],iliad:['📶','c'],benzina:['⛽','c'],telepass:['🛣️','c'],park:['🅿️','c'],telecamere:['📹','c'],wow:['🐉','e'],abbonamenti:['📜','c'],
- spesa:['🍖','r'],salute:['🧪','u'],benessere:['🌿','u'],medicinali:['💊','u'],ferie:['🗺️','l'],extra:['🧶','r'],varie:['🎒','r'],imprevisti:['⚡','l'],rate:['⛓️','c'],amazon:['📦','r'],altro:['❔','c'],prelievo:['💰','u'],etc:['🔒','e'],anticipo:['🤝','c']};
+ spesa:['🍖','r'],salute:['🧪','u'],benessere:['🌿','u'],medicinali:['💊','u'],ferie:['🗺️','l'],extra:['🧶','r'],varie:['🎒','r'],imprevisti:['⚡','l'],rate:['⛓️','c'],amazon:['📦','r'],altro:['❔','c'],prelievo:['💰','u'],etc:['🗂️','c'],anticipo:['🤝','c']};
 const ic=c=>ICO[c]?`<span class="ico q-${ICO[c][1]}" aria-hidden="true">${ICO[c][0]}</span>`:'';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let PRIV=localStorage.getItem('cp-priv')==='1';
@@ -448,7 +448,7 @@ function renderMese(R){
    <div class="row"><span>Entrate</span><span></span><span class="num pos">${eurS(r.ent)}</span></div>
    <div class="row"><span>Uscite</span><span></span><span class="num neg">${eurS(-r.usc)}</span></div>
    <div class="row tot"><span>Saldo fine mese</span><span></span><span class="num ${r.fin<0?'neg':''}">${eurS(r.fin)}</span></div>
-   <details><summary ${sm}>Dettaglio per categoria</summary>${CATS.filter(c=>c[2]).map(c=>line(c[0])).join('')}${OUT.map(line).join('')}</details>
+   <details><summary ${sm}>Dettaglio per categoria</summary>${CATS.filter(c=>c[2]).map(c=>line(c[0])).join('')}${OUT.filter(c=>c!=='etc').map(line).join('')}</details>
    <details${diff!=null?' open':''}><summary ${sm}>Controllo con il saldo reale del conto</summary>
     <form id="realf" class="form" style="margin-top:8px"><div><label for="real">Saldo reale a fine mese</label><input id="real" inputmode="decimal" placeholder="${PRIV&&r.real!=null?'nascosto':'facoltativo'}" value="${r.real!=null&&!PRIV?String(r.real).replace('.',','):''}"></div><button type="submit">Salva</button></form>
     ${diff!=null?`<p class="note">Differenza tra conto reale e calcolo: <b class="${Math.abs(diff)>1?'neg':'pos'}">${eurS(diff)}</b>${Math.abs(diff)>1?': manca o è di troppo qualche movimento.':': torna.'}</p>`:''}</details>
@@ -513,9 +513,9 @@ function renderRegistro(R){
   const tot=c=>rows.reduce((s,r)=>s+r.cats[c].v,0);
   $('v-registro').innerHTML=`<div class="mnav"><h2>Registro mensile</h2><label for="ry" style="margin:0">Anno</label><select id="ry" style="width:auto">${ys.map(y=>`<option${y===regYear?' selected':''}>${y}</option>`).join('')}</select></div>
   <p class="note">Come le righe dell'Excel, ma per anno solare. In corsivo i mesi con sola previsione, in arancio i mesi chiusi ancora da confermare. Clicca un mese per aprirlo.</p>
-  <div class="scroll card" style="padding:0"><table><thead><tr><th>Mese</th><th>Saldo inizio</th>${CATS.map(c=>`<th>${esc(c[1].replace(' (luce e gas)','').replace(' conto comune',''))}</th>`).join('')}<th>Saldo fine</th></tr></thead><tbody>
-  ${rows.map(r=>`<tr class="${r.m===CUR?'cur':''}" data-m="${r.m}" style="cursor:pointer"><td><a href="#mese" data-m="${r.m}">${mShort(r.m)}</a></td><td>${eurS(r.ini).replace(' €','')}</td>${CATS.map(c=>cell(r,c[0])).join('')}<td class="${r.fin<0?'neg':''}"><b>${eurS(r.fin).replace(' €','')}</b></td></tr>`).join('')}
-  <tr><td><b>Totale</b></td><td></td>${CATS.map(c=>`<td><b>${eur(tot(c[0])).replace(' €','')}</b></td>`).join('')}<td></td></tr></tbody></table></div>`;
+  <div class="scroll card" style="padding:0"><table><thead><tr><th>Mese</th><th>Saldo inizio</th>${CATS.filter(c=>c[0]!=='etc').map(c=>`<th>${esc(c[1].replace(' (luce e gas)','').replace(' conto comune',''))}</th>`).join('')}<th>Saldo fine</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr class="${r.m===CUR?'cur':''}" data-m="${r.m}" style="cursor:pointer"><td><a href="#mese" data-m="${r.m}">${mShort(r.m)}</a></td><td>${eurS(r.ini).replace(' €','')}</td>${CATS.filter(c=>c[0]!=='etc').map(c=>cell(r,c[0])).join('')}<td class="${r.fin<0?'neg':''}"><b>${eurS(r.fin).replace(' €','')}</b></td></tr>`).join('')}
+  <tr><td><b>Totale</b></td><td></td>${CATS.filter(c=>c[0]!=='etc').map(c=>`<td><b>${eur(tot(c[0])).replace(' €','')}</b></td>`).join('')}<td></td></tr></tbody></table></div>`;
   $('ry').onchange=e=>{regYear=+e.target.value;render()};
   $('v-registro').querySelectorAll('tr[data-m]').forEach(tr=>tr.onclick=e=>{e.preventDefault();sel=tr.dataset.m;go('mese')});
 }
@@ -529,7 +529,7 @@ function renderAnni(R){
   <div class="card" style="margin-bottom:20px">${ys.map(y=>{const n=A[y].ent-A[y].usc;return `<div class="row"><span>${y}</span><span><div class="bar${n>=0?' in':''}" style="width:${(Math.abs(n)/mxNet*100).toFixed(1)}%"></div></span><span class="num ${n<0?'neg':'pos'}">${n>=0?'+':''}${eurS0(n)}</span></div>`}).join('')}<p class="note">Risparmio netto dell'anno (entrate meno uscite). Contano anche i contanti ricevuti e le spese pagate in contanti; prelievi, versamenti di contanti e anticipi per altri spostano soldi e non contano.</p></div>
   <div class="scroll card" style="padding:0"><table><thead><tr><th>Voce</th>${ys.map(y=>`<th>${y}</th>`).join('')}</tr></thead><tbody>
   <tr><td>Saldo inizio anno</td>${ys.map(y=>`<td>${eurS0(A[y].ini)}</td>`).join('')}</tr>
-  ${CATS.filter(c=>ys.some(y=>Math.abs(A[y].c[c[0]]||0)>.004)).map(c=>{const inc=c[2]||c[0]==='prelievo';return `<tr><td>${ic(c[0])}${esc(c[0]==='prelievo'?'Contanti ricevuti':c[1])}</td>${ys.map(y=>`<td class="${inc?'pos':''}">${A[y].c[c[0]]?eur0(inc?A[y].c[c[0]]:-A[y].c[c[0]]):''}</td>`).join('')}</tr>`}).join('')}
+  ${CATS.filter(c=>c[0]!=='etc'&&ys.some(y=>Math.abs(A[y].c[c[0]]||0)>.004)).map(c=>{const inc=c[2]||c[0]==='prelievo';return `<tr><td>${ic(c[0])}${esc(c[0]==='prelievo'?'Contanti ricevuti':c[1])}</td>${ys.map(y=>`<td class="${inc?'pos':''}">${A[y].c[c[0]]?eur0(inc?A[y].c[c[0]]:-A[y].c[c[0]]):''}</td>`).join('')}</tr>`}).join('')}
   ${ys.some(y=>A[y].nu>.004)?`<tr><td>${ic('prelievo')}Contanti usati (non costo)</td>${ys.map(y=>`<td>${A[y].nu?eur0(-A[y].nu):''}</td>`).join('')}</tr>`:''}
   <tr><td><b>Entrate</b></td>${ys.map(y=>`<td class="pos"><b>${eurS0(A[y].ent)}</b></td>`).join('')}</tr>
   <tr><td><b>Uscite</b></td>${ys.map(y=>`<td class="neg"><b>${eurS0(-A[y].usc)}</b></td>`).join('')}</tr>
@@ -541,7 +541,7 @@ function renderAnni(R){
 let AY=null;
 function annoMesi(R,ys){if(!ys.includes(AY))AY=ys.includes(CUR.slice(0,4))?CUR.slice(0,4):ys[0];
   const rs=R.filter(r=>r.m.startsWith(AY)),rk={};
-  const cats=CATS.filter(c=>rs.some(r=>Math.abs(r.cats[c[0]]?.net||0)>.004));const anyU=rs.some(r=>(r.cats.prelievo?.nu||0)>.004);
+  const cats=CATS.filter(c=>c[0]!=='etc'&&rs.some(r=>Math.abs(r.cats[c[0]]?.net||0)>.004));const anyU=rs.some(r=>(r.cats.prelievo?.nu||0)>.004);
   const td=(r,v,cl)=>`<td class="${cl||''}${r.m===CUR?' cm':''}${r.m>CUR?' fu':''}">${v}</td>`;
   return `<h2 style="margin-top:26px">Mese per mese</h2><div class="acts" style="justify-content:flex-start;flex-wrap:wrap">${ys.map(y=>`<button type="button" class="sm${y===AY?' pri':''}" data-ay="${y}">${y}</button>`).join('')}</div>
   <p class="note">Mesi passati con i movimenti reali, mesi futuri (in corsivo) con le previsioni. Tocca un mese per aprirlo.</p>
@@ -568,7 +568,7 @@ function renderAnalisi(R0){const P=preR(),R=[...P,...R0],first=R[0].m;let[da,a]=
   const ins=CATS.filter(c=>(c[2]||c[0]==='prelievo')&&tot[c[0]]>0.004).map(c=>c[0]);
   const sub=c=>{const pr=tot[c]-(ta[c]||0);return 'reale '+eur(ta[c]||0)+(pr>0.004?' + previsto '+eur(pr):'')};
   const one=rs.length===1?rs[0].m:null,lst=c=>items().filter(i=>i.m===one&&i.c===c&&!i.uso&&(c!=='prelievo'||i.ric)).sort((a,b)=>(a.p||0)-(b.p||0)||(a.g||'').localeCompare(b.g||'')).map(i=>`<li><span>${esc(i.g?i.g.slice(8)+'/'+i.g.slice(5,7):'')}</span><span>${esc(i.d||CN[i.c])}${i.p?' <small class="note">'+(BUD.has(i.c)?(budShown(i).b.A?'budget restante (su '+eur0(i.a)+')':'budget'):'previsto')+'</small>':''}${i.x?' <small class="note">già nel saldo iniziale</small>':''}</span><span class="num">${eur(BUD.has(i.c)&&i.p?budShown(i).v:i.a)}</span></li>`).join('')||'<li><span></span><span class="note">nessun movimento</span><span></span></li>';
-  const outs=OUT.filter(c=>c!=='prelievo'&&tot[c]>0.004).sort((x,y)=>tot[y]-tot[x]),mx=Math.max(1,...outs.map(c=>tot[c]));
+  const outs=OUT.filter(c=>c!=='prelievo'&&c!=='etc'&&tot[c]>0.004).sort((x,y)=>tot[y]-tot[x]),mx=Math.max(1,...outs.map(c=>tot[c]));
   const fut=a>=CUR&&!AN.solo,ys=[...new Set(R.map(r=>r.m.slice(0,4)))];
   const opt=(v,l)=>`<option value="${v}"${AN.per===v?' selected':''}>${l}</option>`;
   const permese=c=>rs.filter(r=>val(r.cats[c])>0.004).map(r=>`<li><span>${esc(mShort(r.m))}</span><span>${r.m>=CUR&&!AN.solo&&r.cats[c].p>0?'<span class="note">in parte previsto</span>':''}</span><span class="num">${eur(val(r.cats[c]))}</span></li>`).join('');
@@ -769,7 +769,7 @@ function renderImpost(){
   $('v-impostazioni').querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{cfg.regole.splice(+b.dataset.rd,1);saveCfg();render()});
   $('bcp').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify({cfg,items:items(),coda:queue,storico:hist,cestino:trash,etc:docs['etc/main']||null}));toast('Backup copiato: incollalo dove ti serve.')}catch{const t=JSON.stringify({cfg,items:items(),coda:queue,storico:hist,cestino:trash,etc:docs['etc/main']||null});$('dform').innerHTML='<h2>Copia il backup</h2><p class="note">La copia automatica non è permessa qui: tieni premuto nel riquadro, scegli «Seleziona tutto» e poi «Copia».</p><textarea id="bcpt" readonly style="min-height:200px"></textarea><div class="acts" style="margin-top:10px"><button value="x">Chiudi</button></div>';$('bcpt').value=t;$('dlg').showModal();$('bcpt').select()}};
   $('bj').onclick=()=>dl('forziere-backup-'+TODAY+'.json',JSON.stringify({cfg,items:items(),coda:queue,storico:hist,cestino:trash,etc:docs['etc/main']||null}),'application/json');
-  $('bc').onclick=()=>dl('movimenti-'+TODAY+'.csv','﻿mese;data;categoria;tipo;descrizione;importo;stato\n'+items().sort((a,b)=>a.m.localeCompare(b.m)).map(i=>[i.m,i.g||'',CN[i.c],INC.has(i.c)?'entrata':'uscita',(i.d||'').replace(/[;\n"]/g,' '),String(i.a).replace('.',','),i.p?'previsto':'reale'].join(';')).join('\n'),'text/csv');
+  $('bc').onclick=()=>dl('movimenti-'+TODAY+'.csv','﻿mese;data;categoria;tipo;descrizione;importo;stato\n'+items().filter(i=>i.c!=='etc').sort((a,b)=>a.m.localeCompare(b.m)).map(i=>[i.m,i.g||'',CN[i.c],INC.has(i.c)?'entrata':'uscita',(i.d||'').replace(/[;\n"]/g,' '),String(i.a).replace('.',','),i.p?'previsto':'reale'].join(';')).join('\n'),'text/csv');
   $('bf').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!j.cfg||!Array.isArray(j.items))throw 0;await loadAll(j.cfg,j.items,j.coda||[]);if(Array.isArray(j.storico)){hist=j.storico;saveHist()}if(Array.isArray(j.cestino)){trash=j.cestino;saveTrash()}if(j.etc)put('etc/main',j.etc);toast('Backup ripristinato');render()}catch{toast('File di backup non valido')}};
 }
 function dl(filename,data,type){const u=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
@@ -843,12 +843,11 @@ async function etcSave(){if(!ETK)return;const d=docs['etc/main'];await put('etc/
     if(ex){if(ex.a!==a||ex.g!==g){ex.a=a;ex.g=g;ex.d='Etc';ys.add(m.slice(0,4))}}else putItem({id:'etc-'+m,m,c:'etc',a,d:'Etc',g})}}finally{nolog=false}
   for(const y of ys)saveYear(y)}
 function etcCard(m){const agg=items().find(i=>i.c==='etc'&&i.m===m),tot=agg?agg.a:0;
-  if(!ETK)return `<div class="card" style="margin-bottom:16px"><div class="bud"><div><span style="font-size:20px;display:inline-flex;align-items:center;gap:10px">${ic('etc')}Etc</span><span class="num" style="font-size:20px">${PRIV?'••••':eur(tot)}</span></div><div class="note">Pagamenti riservati, cifrati: contano nelle uscite ma in nessun budget.</div></div>
-    <button type="button" id="etco" style="width:100%;margin-top:8px">🔒 ${docs['etc/main']?'Apri con la password':'Imposta la password e inizia'}</button></div>`;
+  if(!ETK)return `<div class="card" id="etco" role="button" tabindex="0" style="margin-bottom:16px;cursor:pointer"><span style="font-size:20px;display:inline-flex;align-items:center;gap:10px">${ic('etc')}Etc ›</span></div>`;
   const ls=ETL.filter(e=>e.m===m).sort((a,b)=>b.g.localeCompare(a.g));
-  return `<div class="card" style="margin-bottom:16px"><div class="bud"><div><span style="font-size:20px;display:inline-flex;align-items:center;gap:10px">${ic('etc')}Etc · aperto</span><span class="num" style="font-size:20px">${eur(tot)}</span></div></div>
+  return `<div class="card" style="margin-bottom:16px"><div class="bud"><div><span style="font-size:20px;display:inline-flex;align-items:center;gap:10px">${ic('etc')}Etc</span><span class="num" style="font-size:20px">${eur(tot)}</span></div></div>
     ${ls.length?`<ul class="up">${ls.map(e=>`<li data-etc="${esc(e.id)}" style="cursor:pointer"><span>${esc(e.g.slice(8)+' '+MESI[+e.g.slice(5,7)-1])}</span><span>${esc(e.d||'Etc')}</span><span class="num">−${eur(e.a)}</span></li>`).join('')}</ul>`:'<p class="note">Nessun pagamento Etc in questo mese.</p>'}
-    <div class="acts" style="justify-content:stretch;margin-top:8px"><button type="button" class="pri" id="etca" style="flex:1">+ Pagamento Etc</button><button type="button" id="etcl" style="flex:1">🔒 Chiudi</button></div></div>`}
+    <div class="acts" style="justify-content:stretch;margin-top:8px"><button type="button" class="pri" id="etca" style="flex:1">+ Pagamento Etc</button><button type="button" id="etcl" style="flex:1">Chiudi</button></div></div>`}
 function etcPw(){const first=!docs['etc/main'];
   $('dform').innerHTML=`<h2 tabindex="-1" autofocus>${first?'Password per Etc':'Apri Etc'}</h2>${first?'<p class="note">Scegli una password: cifra i pagamenti Etc anche nel foglio Google. <b>Se la dimentichi, i dettagli non si possono recuperare</b> (resta solo il totale del mese).</p>':''}
    <label for="etp">Password</label><input id="etp" type="password" autocomplete="off">${first?'<label for="etp2" style="margin-top:8px">Ripeti la password</label><input id="etp2" type="password" autocomplete="off">':''}<p class="note" id="etm"></p>
