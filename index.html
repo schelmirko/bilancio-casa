@@ -538,9 +538,18 @@ function parseText(txt,defG){
     let merch=(mm?mm[1]:one.replace(am[0],'')).replace(/\s+/g,' ').trim().slice(0,50);
     out.push({id:uid(),g,m:g.slice(0,7),a,merch,raw:one.slice(0,200)})}
   return out}
-function isDup(p){return items().some(i=>!i.p&&i.m===p.m&&Math.abs(i.a-p.a)<.005&&((i.d||'').toLowerCase()===p.merch.toLowerCase()||i.af))||queue.some(q=>q.g===p.g&&Math.abs(q.a-p.a)<.005&&q.merch===p.merch)}
+function isDup(p){return items().some(i=>!i.p&&i.m===p.m&&Math.abs(i.a-p.a)<.005&&((i.d||'').toLowerCase()===p.merch.toLowerCase()||(i.nm||'').toLowerCase()===p.merch.toLowerCase()||i.af))||queue.some(q=>q.g===p.g&&Math.abs(q.a-p.a)<.005&&q.merch===p.merch)}
+/* abbonamenti: la notifica conferma da sola la voce prevista (o già confermata alla data) dello stesso mese. Prima l'importo identico, poi il nome già abbinato in passato (cfg.subAlias), poi le parole del nome */
+const SUBW=['prime video','primevideo','hbo','max','dazn','now tv','nowtv','apple','google','youtube','paramount','crunchyroll','timvision','tim vision','infinity','sky','audible','kindle','icloud','playstation','xbox','nintendo','disney','netflix','spotify','microsoft','adobe','openai','chatgpt'];
+function subMatch(m,merch,a){const t=String(merch||'').toLowerCase().replace(/\s+/g,' ').trim();const cand=items().filter(i=>i.m===m&&i.c==='abbonamenti'&&!i.an&&!i.nm&&(i.p||i.af));if(!cand.length||!t)return null;
+  const gs=guess(merch),looks=gs?.c==='abbonamenti'||SUBW.some(w=>(' '+t+' ').includes(' '+w)),al=(cfg.subAlias||{})[t];
+  const txt=i=>(i.d||'').toLowerCase().split(/[^a-zà-ù0-9+]+/).some(w=>w.length>=3&&!['abbonamento','previsione'].includes(w)&&t.includes(w));
+  const ex=cand.filter(i=>Math.abs(i.a-a)<.01);if(ex.length){const e=ex.find(i=>al&&i.d===al)||ex.find(txt)||(looks||al?ex[0]:null);if(e)return e}
+  if(al){const e=cand.find(i=>i.d===al);if(e)return e}
+  return cand.find(txt)||null}
+function subConfirm(it,p){removeItem(it.id);const nw={...it,a:p.a,g:p.g,an:1,nm:p.merch};delete nw.p;delete nw.af;putItem(nw);(cfg.subAlias??={})[String(p.merch||'').toLowerCase().replace(/\s+/g,' ').trim()]=it.d;saveCfg()}
 function ingest(ps){const auto=cfg.autoAbbina;let autoN=0,dupN=0;
-  for(const p of ps){const gs=guess(p.merch);p.c=gs?.c||'';p.k=gs?.k||'';p.dup=isDup(p);if(p.dup)dupN++;
+  for(const p of ps){const sm=subMatch(p.m,p.merch,p.a);if(sm){subConfirm(sm,p);autoN++;continue}const gs=guess(p.merch);p.c=gs?.c||'';p.k=gs?.k||'';p.dup=isDup(p);if(p.dup)dupN++;
     if(auto&&gs&&!p.dup){const mp=matchPrev(p.m,p.c,p.a,p.merch);if(mp)removeItem(mp.id);putItem({id:uid(),m:p.m,c:p.c,a:p.a,d:mp?mp.d:p.merch,g:p.g,an:1});autoN++}/* an: registrato in automatico da notifica */else queue.push(p)}
   saveQueue();toast(ps.length+' pagamenti letti'+(autoN?', '+autoN+' registrati in automatico':'')+(dupN?', '+dupN+' possibili doppioni':''))}
 function rowsToPs(rows){let ps=[];for(const row of rows){const ts=String(row[0]||''),txt=String(row[2]||row[1]||'');const dm=ts.match(/(\d{4})-(\d{2})-(\d{2})/)||ts.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
@@ -594,7 +603,7 @@ function renderCestino(){const mov=trash.filter(t=>t.tipo!=='notifica'),not=tras
   $('v-cestino').querySelectorAll('[data-rs]').forEach(b=>b.onclick=()=>{const t=trash.find(x=>x.id===b.dataset.rs);if(!t)return;const{del,tipo,...it}=t;
     if(tipo==='notifica'){it.dup=isDup(it);queue.push(it);saveQueue()}else putItem(it);trash=trash.filter(x=>x.id!==t.id);saveTrash();toast('Ripristinato: '+(it.d||it.merch||CN[it.c]));render()})}
 function qCard(q){return `<div class="q${!q.c||q.dup?' dub':''}" data-q="${esc(q.id)}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(q.merch||'Esercente non letto')}</b><span class="num neg">${eur(-q.a)}</span></div>
- <div class="note">${esc(q.g.split('-').reverse().join('/'))}${q.k?' · proposta da regola «'+esc(q.k.trim())+'»':' · esercente nuovo: scegli tu'}${q.dup?' · <span class="flag">possibile doppione</span>':''}${(()=>{const mp=q.c&&matchPrev(q.m,q.c,q.a,q.merch);return mp?'<br>Confermando sostituisce la previsione «'+esc(mp.d)+'» da '+eur(mp.a):''})()}</div>
+ <div class="note">${esc(q.g.split('-').reverse().join('/'))}${q.k?' · proposta da regola «'+esc(q.k.trim())+'»':' · esercente nuovo: scegli tu'}${q.dup?' · <span class="flag">possibile doppione</span>':''}${(()=>{const mp=q.c&&(q.c==='abbonamenti'&&subMatch(q.m,q.merch,q.a)||matchPrev(q.m,q.c,q.a,q.merch));return mp?'<br>Confermando sostituisce la previsione «'+esc(mp.d)+'» da '+eur(mp.a):''})()}</div>
  <div class="form" style="margin-top:8px"><div><label>Categoria</label><select>${'<option value="">Scegli…</option>'+catOpts(q.c,true)}</select></div>
  <label class="chk"><input type="checkbox" data-r${q.k?'':' checked'}> Ricorda per questo esercente</label>
  <div class="acts"><button type="button" class="sm" data-a="no">Scarta</button><button type="button" class="sm pri" data-a="ok">Conferma</button></div></div></div>`}
@@ -606,6 +615,7 @@ function confirmQ(id,bulk){const i=queue.findIndex(x=>x.id===id);if(i<0)return;c
   if(el)q.c=el.querySelector('select').value||q.c;if(!q.c){if(!bulk)toast('Scegli prima la categoria');return}
   if(el?.querySelector('[data-r]').checked&&q.merch){const key=q.merch.toLowerCase().replace(/\d.*$/,'').trim().split(' ').slice(0,2).join(' ');
     if(key.length>2){cfg.regole=rules().filter(r=>r[0]!==key);cfg.regole.unshift([key,q.c]);saveCfg()}}
+  if(q.c==='abbonamenti'){const sm=subMatch(q.m,q.merch,q.a)||items().find(x=>x.m===q.m&&x.c==='abbonamenti'&&(x.p||x.af)&&!x.an&&Math.abs(x.a-q.a)<.01);if(sm){subConfirm(sm,q);queue.splice(i,1);return}}
   const mp=matchPrev(q.m,q.c,q.a,q.merch);if(mp)removeItem(mp.id);
   putItem({id:uid(),m:q.m,c:q.c,a:q.a,d:mp?mp.d:q.merch,g:q.g});queue.splice(i,1)}
 
