@@ -234,7 +234,7 @@ a{color:#8fd4ff}
 </head>
 <body>
 <div class="appbar"><div class="wrap">
-  <div class="abt"><h1>Il Forziere della Corona di Ghiaccio</h1><span class="sub" id="sub">Caricamento dei dati…</span><a href="../" class="btn sm" title="Passa al conto di casa (Scrigno)" aria-label="Passa al conto di casa (Scrigno)" style="margin-left:auto;align-self:center;min-height:36px;font-size:18px;padding:4px 10px;text-decoration:none;display:inline-flex;align-items:center">🏠</a><button type="button" id="privb" class="sm" aria-pressed="false" title="Nascondi o mostra le cifre" style="align-self:center;min-height:36px;font-size:18px;padding:2px 10px">👁</button></div>
+  <div class="abt"><h1>Il Forziere della Corona di Ghiaccio</h1><span class="sub" id="sub">Caricamento dei dati…</span><a href="../" onclick="uiSwitch('scrigno')" class="btn sm" title="Passa al conto di casa (Scrigno)" aria-label="Passa al conto di casa (Scrigno)" style="margin-left:auto;align-self:center;min-height:36px;font-size:18px;padding:4px 10px;text-decoration:none;display:inline-flex;align-items:center">🏠</a><button type="button" id="privb" class="sm" aria-pressed="false" title="Nascondi o mostra le cifre" style="align-self:center;min-height:36px;font-size:18px;padding:2px 10px">👁</button></div>
   <nav class="tabs" id="tabs">
     <a href="#home" data-v="home">Home</a><a href="#mese" data-v="mese">Mese</a><a href="#analisi" data-v="analisi">Analisi</a><a href="#notifiche" data-v="notifiche">Notifiche <span class="badge" id="qn" hidden></span></a><a href="#registro" data-v="registro">Registro</a><a href="#anni" data-v="anni">Anni</a><a href="#cestino" data-v="cestino">Cronologia</a><a href="#impostazioni" data-v="impostazioni">Impostazioni</a>
   </nav>
@@ -949,7 +949,7 @@ function showEmpty(){if($('ef'))return;$('home').hidden=true;$('status').innerHT
 function go(v){if(location.hash!=='#'+v)setHash(v);show(v)}
 function setHash(v){try{history.replaceState(null,'','#'+v)}catch{}}
 const VIEWS=['home','mese','registro','anni','analisi','notifiche','cestino','impostazioni'];
-function show(v){view=VIEWS.includes(v)?v:'home';
+function show(v){view=VIEWS.includes(v)?v:'home';setTimeout(uiSave,0);
   document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));
   $('home').hidden=view!=='home';document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!=='v-'+view);
   render();scrollTo({top:0});const on=document.querySelector('#tabs a.on');on&&on.scrollIntoView({inline:'nearest',block:'nearest'})}
@@ -1033,7 +1033,16 @@ function migrCat2(){if(!cfg||cfg.cat2)return;const MAP={vodafone:'telefonia',ili
   if(Array.isArray(cfg.regole)){cfg.regole=cfg.regole.map(([k,c])=>[k,MAP[c]||(/disney/i.test(k)?'tv':c)]);for(const r of [['adobe','informatica'],['anthropic','informatica'],['claude','informatica']])if(!cfg.regole.some(x=>x[0]===r[0]))cfg.regole.push(r)}
   cfg.cat2=1;ys.forEach(y=>saveYear(y));saveQueue();saveCfg()}
 function migrCash3(){if(!cfg||cfg.cash3)return;const ys=new Set();for(const i of items())if(i.c==='prelievo'&&i.rv&&i.p&&i.m>CUR){delete i.rv;i.ric=1;i.d='Contanti ricevuti previsti';ys.add(i.m.slice(0,4))}cfg.cash3=1;saveCfg();ys.forEach(y=>saveYear(y))}
-function boot(){if(!cfg){showEmpty();return}if(!loaded){loaded=true;$('status').innerHTML='';route();setTimeout(()=>notifScad(false),1500)}else if(!$('dlg').open)render()}
+/* riprende da dove eri: app, scheda, mese, filtro e posizione (sessione del browser; in più 30 minuti se Android chiude l'app in background) */
+const UIK='ui-stato';
+let uiLeave=false;function uiSave(){if(!loaded||uiLeave)return;try{const j=JSON.stringify({app:'forziere',h:view,sel,mf:mFilt||'',y:Math.round(scrollY),t:Date.now()});sessionStorage.setItem(UIK,j);localStorage.setItem(UIK,j)}catch(e){}}
+function uiGet(){try{const ss=sessionStorage.getItem(UIK),s=JSON.parse(ss||localStorage.getItem(UIK)||'null');if(s&&(ss||Date.now()-s.t<30*60000))return s}catch(e){}return null}
+function uiRestore(){const s=uiGet();if(!s||s.app!=='forziere')return false;if(s.sel&&s.sel>=cfg.meseIniziale&&s.sel<=cfg.meseFinale)sel=s.sel;mFilt=s.mf||'';const h=location.hash.slice(1)||s.h||'home';
+  if(VIEWS.includes(h)){if(location.hash!=='#'+h)history.replaceState(null,'','#'+h);show(h)}else route();setTimeout(()=>scrollTo(0,s.y||0),80);return true}
+let uiT=0;addEventListener('scroll',()=>{clearTimeout(uiT);uiT=setTimeout(uiSave,400)},{passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')uiSave()});addEventListener('pagehide',uiSave);
+function uiSwitch(app){uiLeave=true;try{const j=JSON.stringify({app,h:'home',t:Date.now()});sessionStorage.setItem(UIK,j);localStorage.setItem(UIK,j)}catch(e){}}
+function boot(){if(!cfg){showEmpty();return}if(!loaded){loaded=true;$('status').innerHTML='';uiRestore()||route();setTimeout(()=>notifScad(false),1500)}else if(!$('dlg').open)render()}
 let refreshing=false,fresh=false,autoDone=false,hiddenAt=0;
 /* finché i dati non sono aggiornati dal foglio blocco i tocchi: così non si salva mai sopra dati vecchi (es. un movimento aggiunto da un altro telefono) */
 function syncOv(on){let o=$('syncov');if(!o){o=document.createElement('div');o.id='syncov';o.innerHTML='<span>⟳ Aggiorno i dati dal foglio…</span>';document.body.appendChild(o)}o.style.display=on?'flex':'none'}
