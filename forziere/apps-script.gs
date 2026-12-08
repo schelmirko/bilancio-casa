@@ -27,6 +27,7 @@ function doGet(e) {
     const txt = v[r].slice(2).join('');
     try { dati[path] = JSON.parse(txt); } catch (err) {}
   }
+  try { if (typeof Gmail !== 'undefined') leggiNexi(); } catch (err) {} // mail Nexi: solo all'apertura del Forziere
   const n = foglio_('Notifiche', ['ricevuta', 'app', 'testo']).getDataRange().getValues().slice(1)
     .map(r => [r[0] instanceof Date ? Utilities.formatDate(r[0], 'Europe/Rome', 'yyyy-MM-dd HH:mm') : String(r[0]), String(r[1] || ''), String(r[2] || '')]);
   return out_({ ok: true, dati: dati, notifiche: n });
@@ -58,42 +59,40 @@ function doPost(e) {
 }
 
 /* ===== Mail Nexi "Operazione autorizzata" → scheda Notifiche =====
- * Una volta sola: scegli "attivaNexi" nel menu delle funzioni in alto e premi Esegui, poi autorizza (Google chiede di leggere la posta).
- * Da lì lo script controlla la Gmail ogni 5 minuti e porta nel Forziere solo le mail nuove (si ricorda quelle già lette).
- * La prima volta parte dalle mail di oggi in poi. */
+ * Solo LETTURA della posta (permesso gmail.readonly, nessun invio) e nessun lavoro in background:
+ * il controllo parte solo quando il Forziere si apre e chiede i dati (doGet chiama leggiNexi).
+ * Cerca solo le mail di nexi_informa@nexi.it degli ultimi 3 giorni e porta nel foglio quelle mai lette prima.
+ * Richiede il servizio avanzato "Gmail API" (Servizi +) e gli oauthScopes nel file appsscript.json. */
 const NEXI_CERCA = 'from:nexi_informa@nexi.it newer_than:3d';
 
-function attivaNexi() {
-  disattivaNexi();
-  const pr = PropertiesService.getScriptProperties();
-  if (!pr.getProperty('nexiDa')) pr.setProperty('nexiDa', String(new Date(new Date().setHours(0, 0, 0, 0)).getTime()));
-  ScriptApp.newTrigger('leggiNexi').timeBased().everyMinutes(5).create();
-  leggiNexi();
-}
-function disattivaNexi() {
-  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'leggiNexi').forEach(t => ScriptApp.deleteTrigger(t));
+function corpo_(part) {
+  if (!part) return '';
+  if (part.mimeType === 'text/plain' && part.body && part.body.data) return Utilities.newBlob(Utilities.base64DecodeWebSafe(part.body.data)).getDataAsString('UTF-8');
+  let html = '';
+  for (const p of (part.parts || [])) { const t = corpo_(p); if (t && p.mimeType !== 'text/html') return t; if (t) html = t; }
+  if (!html && part.mimeType === 'text/html' && part.body && part.body.data) html = Utilities.newBlob(Utilities.base64DecodeWebSafe(part.body.data)).getDataAsString('UTF-8');
+  return html.replace(/<br\s*\/?>|<\/p>|<\/div>|<\/tr>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/[ \t]+/g, ' ');
 }
 function leggiNexi() {
   const pr = PropertiesService.getScriptProperties();
-  const da = Number(pr.getProperty('nexiDa') || 0);
+  let da = Number(pr.getProperty('nexiDa') || 0);
+  if (!da) { da = new Date(new Date().setHours(0, 0, 0, 0)).getTime(); pr.setProperty('nexiDa', String(da)); }
   let visti = []; try { visti = JSON.parse(pr.getProperty('nexiVisti') || '[]'); } catch (e) {}
+  const lista = Gmail.Users.Messages.list('me', { q: NEXI_CERCA, maxResults: 50 }).messages || [];
   const nuove = [];
-  for (const th of GmailApp.search(NEXI_CERCA, 0, 50)) {
-    for (const m of th.getMessages()) {
-      const id = m.getId();
-      if (visti.indexOf(id) >= 0 || m.getDate().getTime() < da) continue;
-      visti.push(id);
-      if (!/autorizzat/i.test(m.getSubject() + ' ' + m.getPlainBody())) continue;
-      const corpo = m.getPlainBody() || '';
-      const prendi = k => { const r = corpo.match(new RegExp(k + '\\s*:\\s*([^\\n\\r]+)', 'i')); return r ? r[1].trim() : ''; };
-      const imp = prendi('IMPORTO'); if (!imp) continue;
-      nuove.push([m.getDate(), 'Nexi (mail)', 'DATA: ' + prendi('DATA') + '\nPRESSO: ' + prendi('PRESSO') + '\nIMPORTO: ' + imp]);
-    }
+  for (const x of lista) {
+    if (visti.indexOf(x.id) >= 0) continue;
+    const m = Gmail.Users.Messages.get('me', x.id, { format: 'full' });
+    visti.push(x.id);
+    const quando = Number(m.internalDate);
+    if (quando < da) continue;
+    const ogg = ((m.payload.headers || []).find(h => /^subject$/i.test(h.name)) || {}).value || '';
+    const testo = corpo_(m.payload);
+    if (!/autorizzat/i.test(ogg + ' ' + testo)) continue;
+    const prendi = k => { const r = testo.match(new RegExp(k + '\\s*:\\s*([^\\n\\r]+)', 'i')); return r ? r[1].trim() : ''; };
+    const imp = prendi('IMPORTO'); if (!imp) continue;
+    nuove.push([new Date(quando), 'Nexi (mail)', 'DATA: ' + prendi('DATA') + '\nPRESSO: ' + prendi('PRESSO') + '\nIMPORTO: ' + imp]);
   }
-  if (nuove.length) {
-    const lock = LockService.getScriptLock(); lock.waitLock(20000);
-    try { const sh = foglio_('Notifiche', ['ricevuta', 'app', 'testo']); nuove.sort((a, b) => a[0] - b[0]).forEach(r => sh.appendRow(r)); }
-    finally { lock.releaseLock(); }
-  }
+  if (nuove.length) { const sh = foglio_('Notifiche', ['ricevuta', 'app', 'testo']); nuove.sort((a, b) => a[0] - b[0]).forEach(r => sh.appendRow(r)); }
   pr.setProperty('nexiVisti', JSON.stringify(visti.slice(-300)));
 }
