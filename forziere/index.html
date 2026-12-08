@@ -375,7 +375,7 @@ function renderTop(R){
     return `<div class="card"><div class="bud"><div><a href="#mese" data-allm="amazon" style="font-size:20px;color:inherit;display:inline-flex;align-items:center;gap:10px">${ic('amazon')}Acquisti Amazon ›</a><span class="num" style="font-size:20px">${eur0(tot)}</span></div><div class="note">questo mese: ${rec.length} ${rec.length===1?'acquisto':'acquisti'} · rientrano nel budget Varie${pv?' · previsti ancora '+eur(pv):''}</div></div>
      <button type="button" class="pri" data-qa="amazon" style="width:100%;margin-bottom:8px">+ Acquisto Amazon</button>
      ${rec.length?`<ul class="up">${rec.slice(0,4).map(i=>`<li data-ed="${esc(i.id)}" style="cursor:pointer"><span>${esc(i.g?dd(i):'')}</span><span>${esc(i.d||'Acquisto')}</span><span class="num">${eur(i.a)}</span></li>`).join('')}</ul>${rec.length>4?`<button type="button" class="sm" data-allm="amazon" style="margin-top:6px">Vedi tutti (${rec.length}) nel Mese ›</button>`:''}`:'<p class="note">Nessun acquisto ancora questo mese.</p>'}</div>`};
-  const budHtml=[...BUD].map(bud).join('')+amzCard()+preCard()+antCard();
+  const budHtml=[...BUD].map(bud).join('')+amzCard()+preCard()+antCard()+rpCard(c.m);
   for(const k of BUD){const x=c.cats[k];const left=x.p-(x.a+(x.ov||0)+(x.am||0));if(left>0.004){outN+=left;outL.push(['Budget '+CN[k].toLowerCase()+' ancora disponibile',left])}}
   const sa=saldoOggi(),tq=preState(c.m).tasca,chk=c.m===CUR?Math.round((sa+tq+inN-outN-c.fin)*100)/100:0;
   const lst=L=>L.length?`<ul class="up">${L.map(x=>`<li><span>${x[2]?esc(x[2].slice(8)+'/'+x[2].slice(5,7)):''}</span><span>${esc(x[0])}</span><span class="num">${eurS(x[1])}</span></li>`).join('')}</ul>`:'<p class="note">Niente.</p>';
@@ -393,7 +393,7 @@ function renderTop(R){
   $('nperm')&&($('nperm').onclick=()=>Notification.requestPermission().then(()=>{notifScad(true);render()}));
   $('glance').querySelectorAll('[data-antn]').forEach(b=>b.onclick=()=>{quickAdd('varie');const q=$('qan');if(q){q.checked=true;q.dispatchEvent(new Event('change',{bubbles:true}))}});
   $('glance').querySelectorAll('[data-ab]').forEach(b=>b.onclick=()=>{const [h,id]=b.dataset.ab.split('|');antBack(id,h)});
-  $('glance').querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>preAdd(b.dataset.pre,c.m));$('glance').querySelectorAll('[data-scx]').forEach(b=>b.onclick=()=>scxAdd(b.dataset.scx,c.m));
+  rpWire();$('glance').querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>preAdd(b.dataset.pre,c.m));$('glance').querySelectorAll('[data-scx]').forEach(b=>b.onclick=()=>scxAdd(b.dataset.scx,c.m));
   $('glance').querySelectorAll('[data-cash]').forEach(b=>b.onclick=()=>{const k=b.dataset.cash,ob=items().find(i=>i.c==='contanti'&&i.p&&i.m===c.m);if(k==='obj'){if(ob)editDialog(ob,false);return}cashAdd(k,c.m)});
   $('glance').querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{const k=b.dataset.bg,it=items().find(i=>i.p&&i.c===k&&i.m===c.m);if(it)editDialog(it,false);else quickAdd(k,c.m===CUR?TODAY:c.m+'-01',true)});
   $('glance').querySelectorAll('[data-allm]').forEach(b=>b.onclick=e=>{e.preventDefault();mFilt=b.dataset.allm;sel=c.m;go('mese');scrollTo(0,0)});
@@ -610,7 +610,7 @@ function parseText(txt,defG){
   return out}
 function isDup(p){return items().some(i=>!i.p&&i.m===p.m&&Math.abs(i.a-p.a)<.005&&((i.d||'').toLowerCase()===p.merch.toLowerCase()||i.af))||queue.some(q=>q.g===p.g&&Math.abs(q.a-p.a)<.005&&q.merch===p.merch)}
 function ingest(ps){const auto=cfg.autoAbbina;let autoN=0,dupN=0;
-  for(const p of ps){const gs=guess(p.merch);p.c=gs?.c||'';p.k=gs?.k||'';p.dup=isDup(p);if(p.dup)dupN++;
+  for(const p of ps){const gs=guess(p.merch);p.c=items().some(i=>i.rp&&i.p&&i.m===p.m&&Math.abs(i.a-p.a)<.01)?'rate':gs?.c||'';p.k=gs?.k||'';p.dup=isDup(p);if(p.dup)dupN++;
     if(auto&&gs&&!p.dup){const mp=matchPrev(p.m,p.c,p.a,p.merch);if(mp)removeItem(mp.id);putItem({id:uid(),m:p.m,c:p.c,a:p.a,d:mp?mp.d:p.merch,g:p.g,an:1});autoN++}/* an: registrato in automatico da notifica */else queue.push(p)}
   saveQueue();toast(ps.length+' pagamenti letti'+(autoN?', '+autoN+' registrati in automatico':'')+(dupN?', '+dupN+' possibili doppioni':''))}
 /* mail Nexi "Operazione autorizzata" lette dallo script del foglio: righe DATA / PRESSO / IMPORTO */
@@ -623,7 +623,7 @@ function rowsToPs(rows){let ps=[];for(const row of rows){const ts=String(row[0]|
     if(/accredit|ricarica|ricevuto|rimborso/i.test(txt))continue;ps=ps.concat(parseText(txt,g))}return ps}
 /* rilegge le notifiche già arrivate da una data: quelle che non risultano registrate tornano da confermare */
 function rereadNotif(from){const ps=rowsToPs(notifRows).filter(p=>p.g>=from);let n=0;
-  for(const p of ps){if(isDup(p)||trash.some(t=>t.tipo==='notifica'&&t.g===p.g&&Math.abs(t.a-p.a)<.005&&t.merch===p.merch))continue;const gs=guess(p.merch);p.c=gs?.c||'';p.k=gs?.k||'';p.dup=false;queue.push(p);n++}
+  for(const p of ps){if(isDup(p)||trash.some(t=>t.tipo==='notifica'&&t.g===p.g&&Math.abs(t.a-p.a)<.005&&t.merch===p.merch))continue;const gs=guess(p.merch);p.c=items().some(i=>i.rp&&i.p&&i.m===p.m&&Math.abs(i.a-p.a)<.01)?'rate':gs?.c||'';p.k=gs?.k||'';p.dup=false;queue.push(p);n++}
   saveQueue();return{n,tot:ps.length}}
 let syncMsg='',syncing=false;
 async function syncSheet(manual){if(syncing||!cfg)return;syncing=true;const set=t=>{syncMsg=t;const el=$('syncmsg');if(el)el.textContent=t};
@@ -872,6 +872,48 @@ function etcEdit(e,m){const nw=!e;e=e||{id:uid(),m,a:0,d:'',g:m===CUR?TODAY:m+'-
 function etcWire(m){$('etco')&&($('etco').onclick=etcPw);$('etcl')&&($('etcl').onclick=()=>{etcLock();render()});$('etca')&&($('etca').onclick=()=>etcEdit(null,m));
   document.querySelectorAll('[data-etc]').forEach(li=>li.onclick=()=>etcEdit(ETL.find(x=>x.id===li.dataset.etc),m))}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&ETK){etcLock();try{render()}catch(e){}}});
+/* Piani a rate: cfg.piani [{id,d,via,n,tot,g1}]; rate = previsioni categoria 'rate' con rp (piano) e rk (numero rata) */
+function rpPlans(){return cfg.piani||(cfg.piani=[])}
+function rpStato(pl){const its=items().filter(i=>i.rp===pl.id).sort((a,b)=>a.rk-b.rk),fut=its.filter(i=>i.p);return{its,fut,pag:pl.n-fut.length,res:Math.round(fut.reduce((t,i)=>t+i.a,0)*100)/100,next:fut[0]}}
+function rpCard(m){const pl=rpPlans().map(p=>({p,s:rpStato(p)})).filter(x=>x.s.fut.length),tot=pl.reduce((t,x)=>t+x.s.res,0);
+  const mese=items().filter(i=>i.rp&&i.m===m).reduce((t,i)=>t+i.a,0);
+  return `<div class="card"><div class="bud"><div><span style="font-size:20px;display:inline-flex;align-items:center;gap:10px">${ic('rate')}Rate in corso</span><span class="num" style="font-size:20px">${pl.length?'restano '+eur0(tot):''}</span></div>
+   <div class="note">${pl.length?'Rate di questo mese: <b>'+eur(mese)+'</b> · tocca un piano per i dettagli o per estinguerlo.':'Nessun pagamento a rate in corso.'}</div></div>
+   <button type="button" class="pri" id="rpn" style="width:100%;margin-bottom:8px">+ Nuovo pagamento a rate</button>
+   ${pl.length?`<ul class="up">${pl.map(({p,s})=>`<li data-rp="${esc(p.id)}" style="cursor:pointer;grid-template-columns:1fr auto"><span>${esc(p.d)}${p.via?' <small class="note">('+esc(p.via)+')</small>':''}<br><small class="note">rata ${s.pag+1}/${p.n} il ${esc(s.next.g?s.next.g.slice(8)+' '+MESI[+s.next.g.slice(5,7)-1]:mShort(s.next.m))} · ${eur(s.next.a)}</small></span><span class="num">${eur(s.res)}</span></li>`).join('')}</ul>`:''}</div>`}
+function rpDay(m,day){const [y,mo]=m.split('-').map(Number);return m+'-'+String(Math.min(day,new Date(y,mo,0).getDate())).padStart(2,'0')}
+function rpNew(){
+  $('dform').innerHTML=`<h2 tabindex="-1" autofocus>Nuovo pagamento a rate</h2>
+   <label for="rpd">Cosa hai comprato</label><input id="rpd" placeholder="es. aspirapolvere" autocomplete="off">
+   <p style="margin:12px 0 4px" class="note">Tramite</p><div class="pills">${['Amazon','PayPal','Altro'].map((v,i)=>`<label><input type="radio" name="rpv" value="${v}"${i?'':' checked'}><span>${v}</span></label>`).join('')}</div>
+   <p style="margin:12px 0 4px" class="note">L'importo che scrivi è</p><div class="pills"><label><input type="radio" name="rpm" value="tot" checked><span>il totale</span></label><label><input type="radio" name="rpm" value="rata"><span>la singola rata</span></label></div>
+   <div class="form" style="margin-top:12px"><div><label for="rpa">Importo €</label><input id="rpa" inputmode="decimal" placeholder="0,00" autocomplete="off"></div><div><label for="rpk">Numero di rate</label><input id="rpk" inputmode="numeric" value="3"></div>
+   <div style="grid-column:1/-1"><label for="rpg">Data della prima rata</label><input id="rpg" type="date" value="${TODAY}"></div></div>
+   <p class="note" id="rpx"></p>
+   <div class="acts" style="margin-top:14px;flex-direction:row-reverse;justify-content:flex-start"><button class="pri" value="ok">Crea le rate</button><button value="x">Annulla</button></div>`;
+  const calc=()=>{const a=num($('rpa').value),n=parseInt($('rpk').value,10);if(!(a>0)||!(n>=1&&n<=120))return null;const tot=$('dform').querySelector('[name=rpm]:checked').value==='tot'?a:a*n;const r=Math.floor(tot/n*100)/100,last=Math.round((tot-r*(n-1))*100)/100;return{tot:Math.round(tot*100)/100,n,r,last}};
+  const show=()=>{const c=calc();$('rpx').textContent=c?`${c.n} rate da ${eur(c.r)}${c.last!==c.r?' (ultima '+eur(c.last)+')':''} · totale ${eur(c.tot)}`:''};
+  ['rpa','rpk'].forEach(k=>$(k).oninput=show);$('dform').querySelectorAll('[name=rpm]').forEach(x=>x.onchange=show);
+  $('dlg').returnValue='';$('dlg').showModal();
+  $('dlg').onclose=()=>{if($('dlg').returnValue!=='ok')return;const c=calc(),g1=$('rpg').value||TODAY;if(!c)return toast('Controlla importo e numero di rate');
+    const via=$('dform').querySelector('[name=rpv]:checked').value,d=$('rpd').value.trim()||'Acquisto a rate',pl={id:'rp'+uid(),d,via,n:c.n,tot:c.tot,g1};
+    const day=+g1.slice(8,10);let made=0;
+    for(let k=1;k<=c.n;k++){const m=addM(g1.slice(0,7),k-1);if(m<cfg.meseIniziale||m>cfg.meseFinale)continue;putItem({id:uid(),m,c:'rate',a:k===c.n?c.last:c.r,d:`${d} ${k}/${c.n} (${via})`,g:rpDay(m,day),p:1,rp:pl.id,rk:k});made++}
+    rpPlans().push(pl);saveCfg();toast(`Create ${made} rate: ${d}`);render();setTimeout(rpAuto,300)}}
+function rpOpen(id){const pl=rpPlans().find(p=>p.id===id);if(!pl)return;const s=rpStato(pl);
+  $('dform').innerHTML=`<h2 tabindex="-1" autofocus>${esc(pl.d)} <small class="note">(${esc(pl.via||'')})</small></h2>
+   <p class="note">Totale ${eur(pl.tot)} in ${pl.n} rate · pagate ${s.pag} · restano <b>${eur(s.res)}</b></p>
+   <ul class="up">${s.its.map(i=>`<li style="grid-template-columns:4.2em 1fr auto"><span>${esc(i.g?i.g.slice(8)+'/'+i.g.slice(5,7)+'/'+i.g.slice(2,4):i.m)}</span><span>rata ${i.rk}/${pl.n}${i.p?'':' ✓'}</span><span class="num">${eur(i.a)}</span></li>`).join('')}</ul>
+   <div class="acts" style="margin-top:14px;flex-wrap:wrap"><button value="est" class="pri">Estingui oggi (pago il residuo)</button><button value="del">Togli le rate non pagate</button><button value="x">Chiudi</button></div>`;
+  $('dlg').returnValue='';$('dlg').showModal();
+  $('dlg').onclose=()=>{const r=$('dlg').returnValue;if(r!=='est'&&r!=='del')return;const s2=rpStato(pl);if(!s2.fut.length)return;
+    if(r==='del'&&!confirm('Tolgo le '+s2.fut.length+' rate non ancora pagate di «'+pl.d+'»?'))return;
+    s2.fut.forEach(i=>removeItem(i.id));if(r==='est')putItem({id:uid(),m:TODAY.slice(0,7),c:'rate',a:s2.res,d:`${pl.d} estinzione (${pl.via})`,g:TODAY,rp:pl.id,rk:pl.n});
+    toast(r==='est'?'Piano estinto: pagato '+eur(s2.res):'Rate future tolte');render()}}
+/* rate con data passata: confermate alla data (come gli abbonamenti); una notifica uguale dopo risulta doppione */
+function rpAuto(){if(!cfg)return;let n=0;for(const it of items().filter(i=>i.rp&&i.p&&i.g&&i.g<=TODAY&&i.m>=cfg.meseIniziale)){const old=removeItem(it.id);if(!old)continue;const nw={...old,af:1};delete nw.p;putItem(nw);n++}
+  if(n){toast(n===1?'1 rata confermata alla data':n+' rate confermate alla data');render()}}
+function rpWire(){$('rpn')&&($('rpn').onclick=rpNew);document.querySelectorAll('[data-rp]').forEach(li=>li.onclick=()=>rpOpen(li.dataset.rp))}
 function preAdd(kind,m){const {tasca}=preState(m);
   $('dform').innerHTML=`<h2 tabindex="-1" autofocus>${kind==='rv'?'Versamento di contanti sul conto':kind==='ric'?'Contanti ricevuti':'Prelievo di contanti'}</h2><p class="note">${kind==='rv'?'Contanti che metti sul conto: il saldo risale.':kind==='ric'?'Contanti che ti arrivano (non dal conto): il conto non cambia finché non li versi.':'Il conto scende ora.'} Le spese pagate in contanti contano nel budget ma non scalano il conto.</p>
    <label for="pa">Importo €</label><input id="pa" inputmode="decimal" placeholder="0,00" autocomplete="off" value="${kind==='rv'&&tasca?String(tasca).replace('.',','):''}">
@@ -986,7 +1028,7 @@ let refreshing=false,fresh=false,autoDone=false,hiddenAt=0;
 /* finché i dati non sono aggiornati dal foglio blocco i tocchi: così non si salva mai sopra dati vecchi (es. un movimento aggiunto da un altro telefono) */
 function syncOv(on){let o=$('syncov');if(!o){o=document.createElement('div');o.id='syncov';o.innerHTML='<span>⟳ Aggiorno i dati dal foglio…</span>';document.body.appendChild(o)}o.style.display=on?'flex':'none'}
 async function refresh(force,block){if(refreshing||pending>0||(!force&&$('dlg').open))return;refreshing=true;if(block&&loaded)syncOv(true);
-  try{if(Object.keys(dirty).length)await flushDirty();const j=await apiGet();if(pending>0)return;docs={...(j.dati||{}),...dirty};notifRows=j.notifiche||[];saveCache();applyDocs();fresh=true;if(cfg){scxImport();scxRetry()}if(cfg&&!cfg.cash2)migrCash();if(cfg&&!cfg.cash3)migrCash3();boot();if(cfg&&!autoDone){autoDone=true;setTimeout(autoFissi,300)}if(!force)syncSheet(false);if(!loaded&&!cfg)return}
+  try{if(Object.keys(dirty).length)await flushDirty();const j=await apiGet();if(pending>0)return;docs={...(j.dati||{}),...dirty};notifRows=j.notifiche||[];saveCache();applyDocs();fresh=true;if(cfg){scxImport();scxRetry()}if(cfg&&!cfg.cash2)migrCash();if(cfg&&!cfg.cash3)migrCash3();boot();if(cfg&&!autoDone){autoDone=true;setTimeout(()=>{autoFissi();rpAuto()},300)}if(!force)syncSheet(false);if(!loaded&&!cfg)return}
   catch(e){if(!loaded)$('status').innerHTML='<p class="msg">Non riesco a raggiungere il foglio Google ('+esc(e.message||e)+'). Controlla la connessione; se il problema resta, in Impostazioni puoi cambiare collegamento.</p>';else if(block)toast('Foglio non raggiungibile: vedi i dati dell\'ultima apertura. Quello che inserisci resta sul telefono e lo invio appena possibile.')}
   finally{refreshing=false;syncOv(false)}}
 function showSetup(msg){$('home').hidden=true;$('status').innerHTML=`<div class="card" style="max-width:560px"><h2>Collega il tuo foglio Google</h2>
