@@ -324,7 +324,7 @@ function renderTop(R){
   $('glance').innerHTML=`${al.length?`<div class="card alr">${al.map(x=>`<p class="${x.late?'late':''}">${ic(x.c)}<span>${esc(x.t)}</span></p>`).join('')}${'Notification' in window&&Notification.permission==='default'?'<button type="button" class="sm" id="nperm">Ricevi questi avvisi anche come notifica</button>':''}</div>`:''}<div class="card"><h3>Saldo attuale del conto · oggi</h3><div class="big ${sa<0?'neg':''}">${eurS(sa)}</div>
     <div style="display:flex;align-items:center;gap:10px;margin:8px 0 2px;font-size:18px">${ic('prelievo')}<span>Contanti in tasca <b style="color:var(--gold);white-space:nowrap">${eurS(preState(CUR).tasca)}</b>${preState(CUR).tasca?' · totale <b style="color:var(--gold);white-space:nowrap">'+eurS(sa+preState(CUR).tasca)+'</b>':''}</span></div>
     <p class="note" style="margin:4px 0 12px">Saldo del ${esc((cfg.saldoData||'').split('-').reverse().join('/'))} più i movimenti reali registrati fino a oggi: dovrebbe coincidere con l'app della carta.</p>
-    ${(()=>{const tF=Math.round((preState(c.m).tasca+items().filter(i=>i.p&&i.m===c.m&&i.c==='prelievo'&&i.ric).reduce((t,i)=>t+i.a,0))*100)/100,co=c.fin-tF;/* fine mese: prima il conto, poi conto + contanti (richiesta di Mirko) */
+    ${(()=>{const tF=tascaFine(c.m),co=c.fin-tF;/* fine mese: prima il conto, poi conto + contanti (richiesta di Mirko) */
      return `<h3>${mLab(c.m)} · saldo del conto previsto a fine mese</h3><div class="big ${co<0?'neg':''}" style="font-size:clamp(28px,4vw,38px)">${eurS(co)}</div>${tF>0?`<div style="font-size:18px;margin:4px 0 2px">${ic('prelievo')} con i contanti (${eurS(tF)}): <b style="color:var(--gold);white-space:nowrap">${eurS(c.fin)}</b></div>`:''}`})()}
     <details style="margin:8px 0 10px"><summary class="note" style="cursor:pointer">Devono ancora entrare <b class="pos">${eurS0(inN)}</b> e uscire <b class="neg">${eurS0(outN)}</b> · tocca per il dettaglio</summary>
      <p class="note" style="margin:8px 0 2px"><b>Da entrare</b></p>${lst(inL)}<p class="note" style="margin:8px 0 2px"><b>Da uscire</b></p>${lst(outL)}
@@ -471,7 +471,8 @@ function renderAnni(R){
   ${ys.some(y=>A[y].nu>.004)?`<tr><td>${ic('prelievo')}Contanti dati o usati (anche all'altra app)</td>${ys.map(y=>`<td>${A[y].nu?eur0(-A[y].nu):''}</td>`).join('')}</tr>`:''}
   <tr><td><b>Entrate</b></td>${ys.map(y=>`<td class="pos"><b>${eurS0(A[y].ent)}</b></td>`).join('')}</tr>
   <tr><td><b>Uscite</b></td>${ys.map(y=>`<td class="neg"><b>${eurS0(-A[y].usc)}</b></td>`).join('')}</tr>
-  <tr><td><b>Saldo fine anno</b><br><small class="note">conto + contanti</small></td>${ys.map(y=>`<td><b>${eurS0(A[y].fin)}</b></td>`).join('')}</tr></tbody></table></div>`+annoMesi(R,ys);
+  <tr><td><b>Saldo del conto a fine anno</b></td>${ys.map(y=>{const v=A[y].fin-tascaFine(y+'-12');return `<td class="${v<0?'neg':''}"><b>${eurS0(v)}</b></td>`}).join('')}</tr>
+  ${ys.some(y=>tascaFine(y+'-12')>.004)?`<tr><td>Con i contanti</td>${ys.map(y=>`<td>${eurS0(A[y].fin)}</td>`).join('')}</tr>`:''}</tbody></table></div>`+annoMesi(R,ys);
   $('v-anni').querySelectorAll('[data-ay]').forEach(b=>b.onclick=()=>{AY=b.dataset.ay;renderAnni(R)});
   $('v-anni').querySelectorAll('[data-am]').forEach(b=>b.onclick=()=>{sel=b.dataset.am;mFilt='';go('mese')});
 }
@@ -491,7 +492,8 @@ function annoMesi(R,ys){if(!ys.includes(AY))AY=ys.includes(CUR.slice(0,4))?CUR.s
   <tr><td><b>Entrate</b></td>${rs.map(r=>td(r,'<b>'+eurS0(r.ent)+'</b>','pos')).join('')}<td class="pos"><b>${eurS0(rs.reduce((s,r)=>s+r.ent,0))}</b></td></tr>
   <tr><td><b>Uscite</b></td>${rs.map(r=>td(r,'<b>'+eurS0(-r.usc)+'</b>','neg')).join('')}<td class="neg"><b>${eurS0(-rs.reduce((s,r)=>s+r.usc,0))}</b></td></tr>
   <tr><td><b>Differenza</b></td>${rs.map(r=>{const n=r.ent-r.usc;return td(r,(n>=0?'+':'')+eurS0(n),n<0?'neg':'pos')}).join('')}<td><b>${(()=>{const n=rs.reduce((s,r)=>s+r.ent-r.usc,0);return (n>=0?'+':'')+eurS0(n)})()}</b></td></tr>
-  <tr><td><b>Saldo fine mese</b></td>${rs.map(r=>td(r,'<b>'+eurS0(r.fin)+'</b>',r.fin<0?'neg':'')).join('')}<td></td></tr>
+  <tr><td><b>Saldo del conto a fine mese</b></td>${rs.map(r=>{const v=r.fin-tascaFine(r.m);return td(r,'<b>'+eurS0(v)+'</b>',v<0?'neg':'')}).join('')}<td></td></tr>
+  ${rs.some(r=>tascaFine(r.m)>.004)?`<tr><td>Con i contanti</td>${rs.map(r=>td(r,eurS0(r.fin))).join('')}<td></td></tr>`:''}
   ${Object.keys(rk).some(m=>m.startsWith(AY))?`<tr><td>Punto più basso</td>${rs.map(r=>td(r,rk[r.m]?eurS0(rk[r.m].low)+'<br><small>il '+rk[r.m].day+'</small>':'',rk[r.m]?.neg?'neg':'')).join('')}<td></td></tr>`:''}
   </tbody></table></div>`}
 
@@ -775,6 +777,8 @@ function rischiHtml(R){const L=rischi(R);if(!L.length)return'';const S=soglia(),
 function cashMonth(m){return items().some(i=>i.c==='contanti'&&i.p&&i.m===m)}
 function cashState(m){const its=items().filter(i=>i.m===m&&(i.c==='contanti'||i.cash&&!i.p)),sum=f=>its.filter(f).reduce((s,i)=>s+i.a,0);
   const P=sum(i=>i.c==='contanti'&&i.p),U=sum(i=>!i.p&&(i.uso||i.cash)),D=sum(i=>i.c==='contanti'&&!i.p&&!i.uso);return{P,U,D,left:Math.max(0,Math.round((P-U-D)*100)/100),its}}
+/* contanti previsti a fine mese m: movimenti reali fino a m + previsti dal mese corrente in poi (prelievi, ricevuti, versati, spese in contanti) */
+function tascaFine(m){let t=0;for(const i of items()){if(i.m>m||!(i.c==='prelievo'||i.pre||(i.c==='anticipo'&&i.rf==='cash')))continue;if(i.p&&i.m<CUR)continue;if(i.c==='anticipo')t+=i.a;else if(i.c!=='prelievo')t-=i.a;else if(i.rv||i.uo)t-=i.a;else t+=i.a}return Math.max(0,Math.round(t*100)/100)}
 function preState(m){let P=0,R=0,S=0,C=0,U=0,Pm=0,Rm=0,Sm=0,Cm=0,Um=0,F=0;const its=[];for(const i of items()){if(i.m>m||!(i.c==='prelievo'||i.pre||(i.c==='anticipo'&&i.rf==='cash')))continue;const cur=i.m===m;
     if(i.p){if(cur&&i.rv)F+=i.a;continue}
     if(i.c==='anticipo'){C+=i.a;if(cur)Cm+=i.a}else if(i.c!=='prelievo'){S+=i.a;if(cur)Sm+=i.a}else if(i.rv){R+=i.a;if(cur)Rm+=i.a}else if(i.ric){C+=i.a;if(cur)Cm+=i.a}else if(i.uo){U+=i.a;if(cur)Um+=i.a}else{P+=i.a;if(cur)Pm+=i.a}if(cur)its.push(i)}
