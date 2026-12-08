@@ -651,6 +651,7 @@ function renderNotifiche(){
     el.querySelector('select').onchange=e=>{const q=queue.find(x=>x.id===id);q.c=e.target.value;saveQueue()};
     el.querySelector('[data-qa]').onchange=e=>{const q=queue.find(x=>x.id===id),v=num(e.target.value);if(q&&v>0){q.a=Math.round(v*100)/100;saveQueue()}};
     el.querySelector('[data-a=ok]').onclick=()=>{confirmQ(id);saveQueue();render()};
+    el.querySelector('[data-a=etc]').onclick=()=>{const q=queue.find(x=>x.id===id);if(!q)return;const v=num(el.querySelector('[data-qa]').value);if(v>0)q.a=Math.round(v*100)/100;const go=()=>etcEdit(null,q.m,{a:q.a,d:'',g:q.g,qid:id});if(ETK)go();else etcPw(go)};
     el.querySelector('[data-a=rate]').onclick=()=>{const q=queue.find(x=>x.id===id);if(!q)return;const mt=(q.merch||'').toLowerCase();rpNew({d:q.merch||'',via:/paypal/.test(mt)?'PayPal':/amazon|amzn/.test(mt)?'Amazon':'Altro',a:q.a,g:q.g,qid:id})};
     el.querySelector('[data-a=no]').onclick=()=>{const i=queue.findIndex(x=>x.id===id),[q]=queue.splice(i,1);saveQueue();trash=[{...q,tipo:'notifica',del:TODAY},...trash].slice(0,100);saveTrash();toast('Scartato (lo trovi nel Cestino)',()=>{queue.splice(i,0,q);trash=trash.filter(x=>x.id!==q.id);saveQueue();saveTrash()});render()}})}
 function renderCestino(){const mov=trash.filter(t=>t.tipo!=='notifica'),not=trash.filter(t=>t.tipo==='notifica');const dd=d=>esc(String(d||'').split('-').reverse().join('/'));
@@ -674,7 +675,7 @@ function qCard(q){return `<div class="q${!q.c||q.dup?' dub':''}" data-q="${esc(q
  <div class="note">${q.np||q.inc?'<i>'+esc(q.raw||'')+'</i><br>':''}${q.inc?'<b>Entrata</b> · ':''}${esc(q.g.split('-').reverse().join('/'))}${q.k?' · proposta da regola «'+esc(q.k.trim())+'»':' · esercente nuovo: scegli tu'}${q.dup?' · <span class="flag">possibile doppione</span>':''}${(()=>{const mp=q.c&&matchPrev(q.m,q.c,q.a,q.merch);return mp?'<br>Confermando sostituisce la previsione «'+esc(mp.d)+'» da '+eur(mp.a):''})()}</div>
  <div class="form" style="margin-top:8px"><div><label>Categoria</label><select>${'<option value="">Scegli…</option>'+catOpts(q.c,!q.inc)}</select></div><div><label>Importo €</label><input data-qa inputmode="decimal" placeholder="0,00" value="${q.a?String(q.a).replace('.',','):''}"></div>
  <label class="chk"><input type="checkbox" data-r${q.k?'':' checked'}> Ricorda per questo esercente</label>
- <div class="acts"><button type="button" class="sm" data-a="no">Scarta</button><button type="button" class="sm" data-a="rate">È la prima rata…</button><button type="button" class="sm pri" data-a="ok">Conferma</button></div></div></div>`}
+ <div class="acts"><button type="button" class="sm" data-a="no">Scarta</button><button type="button" class="sm" data-a="rate">È la prima rata…</button><button type="button" class="sm" data-a="etc">Etc</button><button type="button" class="sm pri" data-a="ok">Conferma</button></div></div></div>`}
 function prevCands(m,c){return BUD.has(c)||c==='contanti'?[]:items().filter(i=>i.p&&i.m===m&&i.c===c)}
 function matchPrev(m,c,a,text){const cand=prevCands(m,c);if(!cand.length)return null;const t=String(text||'').toLowerCase();
   const byText=cand.find(i=>(i.d||'').toLowerCase().split(/[^a-zà-ù0-9]+/).some(w=>w.length>=3&&!['abbonamento','previsione','stima','luce','conto','versamento','comune'].includes(w)&&t.includes(w)));
@@ -855,21 +856,21 @@ function etcCard(m){const agg=items().find(i=>i.c==='etc'&&i.m===m),tot=agg?agg.
   return `<div class="card" style="margin-bottom:16px"><div class="bud"><div><span style="font-size:20px;display:inline-flex;align-items:center;gap:10px">${ic('etc')}Etc</span><span class="num" style="font-size:20px">${eur(tot)}</span></div></div>
     ${ls.length?`<ul class="up">${ls.map(e=>`<li data-etc="${esc(e.id)}" style="cursor:pointer"><span>${esc(e.g.slice(8)+' '+MESI[+e.g.slice(5,7)-1])}</span><span>${esc(e.d||'Etc')}</span><span class="num">−${eur(e.a)}</span></li>`).join('')}</ul>`:'<p class="note">Nessun pagamento Etc in questo mese.</p>'}
     <div class="acts" style="justify-content:stretch;margin-top:8px"><button type="button" class="pri" id="etca" style="flex:1">+ Pagamento Etc</button><button type="button" id="etcl" style="flex:1">Chiudi</button></div></div>`}
-function etcPw(){const first=!docs['etc/main'];
+function etcPw(after){const first=!docs['etc/main'];
   $('dform').innerHTML=`<h2 tabindex="-1" autofocus>${first?'Password per Etc':'Apri Etc'}</h2>${first?'<p class="note">Scegli una password: cifra i pagamenti Etc anche nel foglio Google. <b>Se la dimentichi, i dettagli non si possono recuperare</b> (resta solo il totale del mese).</p>':''}
    <label for="etp">Password</label><input id="etp" type="password" autocomplete="off">${first?'<label for="etp2" style="margin-top:8px">Ripeti la password</label><input id="etp2" type="password" autocomplete="off">':''}<p class="note" id="etm"></p>
    <div class="acts" style="margin-top:14px;flex-direction:row-reverse;justify-content:flex-start"><button class="pri" value="ok" id="etok">${first?'Imposta':'Apri'}</button><button value="x">Annulla</button></div>`;
   $('dlg').onclose=null;$('dlg').returnValue='';$('dlg').showModal();
   $('etok').onclick=async e=>{e.preventDefault();const pw=$('etp').value;if(pw.length<4){$('etm').textContent='Almeno 4 caratteri.';return}if(first&&pw!==$('etp2').value){$('etm').textContent='Le due password non coincidono.';return}
-    $('etm').textContent='Controllo…';if(await etcUnlock(pw)){$('dlg').close();render()}else $('etm').textContent='Password sbagliata.'}}
-function etcEdit(e,m){const nw=!e;e=e||{id:uid(),m,a:0,d:'',g:m===CUR?TODAY:m+'-01'};
-  $('dform').innerHTML=`<h2 tabindex="-1" autofocus>${nw?'Nuovo pagamento Etc':'Pagamento Etc'}</h2><label for="eta">Importo €</label><input id="eta" inputmode="decimal" placeholder="0,00" autocomplete="off" value="${nw?'':String(e.a).replace('.',',')}">
+    $('etm').textContent='Controllo…';if(await etcUnlock(pw)){$('dlg').close();render();if(after)setTimeout(after,50)}else $('etm').textContent='Password sbagliata.'}}
+function etcEdit(e,m,pre){const nw=!e;e=e||{id:uid(),m,a:pre?pre.a:0,d:'',g:pre?pre.g:(m===CUR?TODAY:m+'-01')};
+  $('dform').innerHTML=`<h2 tabindex="-1" autofocus>${nw?'Nuovo pagamento Etc':'Pagamento Etc'}</h2><label for="eta">Importo €</label><input id="eta" inputmode="decimal" placeholder="0,00" autocomplete="off" value="${e.a?String(e.a).replace('.',','):''}">
    <div class="form" style="margin-top:12px"><div style="grid-column:1/-1"><label for="etd">Descrizione</label><input id="etd" autocomplete="off" value="${esc(e.d)}"></div><div><label for="etg">Data</label><input id="etg" type="date" value="${e.g}"></div></div>
    <div class="acts" style="margin-top:14px;flex-direction:row-reverse;justify-content:flex-start"><button class="pri" value="ok">Salva</button><button value="x">Annulla</button>${nw?'':'<button value="del" style="margin-right:auto">Elimina</button>'}</div>`;
   $('dlg').returnValue='';$('dlg').showModal();
   $('dlg').onclose=async()=>{const r=$('dlg').returnValue;if(!ETK)return;
     if(r==='del'){ETL=ETL.filter(x=>x.id!==e.id)}else if(r==='ok'){const a=num($('eta').value);if(!(a>0))return;const g=$('etg').value||TODAY;
-      const it={id:e.id,m:g.slice(0,7),a:Math.round(a*100)/100,d:$('etd').value.trim(),g};ETL=ETL.filter(x=>x.id!==e.id);ETL.push(it)}else return;
+      const it={id:e.id,m:g.slice(0,7),a:Math.round(a*100)/100,d:$('etd').value.trim(),g};ETL=ETL.filter(x=>x.id!==e.id);ETL.push(it);if(pre&&pre.qid){const qi=queue.findIndex(x=>x.id===pre.qid);if(qi>=0){queue.splice(qi,1);saveQueue()}}}else return;
     await etcSave();toast(r==='del'?'Pagamento Etc eliminato':'Pagamento Etc salvato');render()}}
 function etcWire(m){$('etco')&&($('etco').onclick=etcPw);$('etcl')&&($('etcl').onclick=()=>{etcLock();render()});$('etca')&&($('etca').onclick=()=>etcEdit(null,m));
   document.querySelectorAll('[data-etc]').forEach(li=>li.onclick=()=>etcEdit(ETL.find(x=>x.id===li.dataset.etc),m))}
