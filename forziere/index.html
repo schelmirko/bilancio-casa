@@ -1061,9 +1061,13 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 (async()=>{
   if(!SURL||!SKEY){showSetup();return}
   try{const c=JSON.parse(localStorage.getItem(LS.cache)||'null');if(c?.docs){docs=c.docs;notifRows=c.notifRows||[];applyDocs();if(cfg)boot()}}catch{}
-  await refresh(false,true);
-  setInterval(()=>{if(document.visibilityState==='visible')refresh(false)},60000);
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){hiddenAt=Date.now();return}refresh(false,Date.now()-hiddenAt>30000)});
+  /* niente aggiornamento automatico (scelta di Mirko): si parte dai dati salvati sul telefono, si aggiorna trascinando giù */
+  if(!cfg)await refresh(false,true);else if(Object.keys(dirty).length)flushDirty().catch(()=>{});
+/* aggiornamento solo a mano: trascina giù dall'alto della pagina */
+(()=>{let y0=null,x0=0,dy=0;const ind=document.createElement('div');ind.id='ptr';ind.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:60;padding:8px 16px;border-radius:20px;background:var(--card,#222);border:1px solid var(--line,#555);font-size:14px;display:none;box-shadow:0 4px 14px rgba(0,0,0,.4)';document.body.appendChild(ind);
+  addEventListener('touchstart',e=>{if(scrollY>0||$('dlg').open||refreshing){y0=null;return}y0=e.touches[0].clientY;x0=e.touches[0].clientX;dy=0},{passive:true});
+  addEventListener('touchmove',e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;const dx=Math.abs(e.touches[0].clientX-x0);if(dx>Math.abs(dy)){y0=null;ind.style.display='none';return}if(dy>20){ind.style.display='block';ind.textContent=dy>90?'↻ Rilascia per aggiornare':'↓ Trascina per aggiornare'}},{passive:true});
+  addEventListener('touchend',async()=>{if(y0==null)return;y0=null;if(dy>90){ind.textContent='⟳ Aggiorno…';try{await refresh(true,true);toast('Dati aggiornati dal foglio')}catch(e){}}ind.style.display='none';dy=0},{passive:true})})();
 })();
 }
 </script>
