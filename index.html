@@ -585,6 +585,7 @@ function renderNotifiche(){
   $('v-notifiche').querySelectorAll('.q').forEach(el=>{const id=el.dataset.q;
     el.querySelector('select').onchange=e=>{const q=queue.find(x=>x.id===id);q.c=e.target.value;saveQueue()};
     el.querySelector('[data-a=ok]').onclick=()=>{confirmQ(id);saveQueue();render()};
+    el.querySelector('[data-a=rate]').onclick=()=>{const q=queue.find(x=>x.id===id);if(!q)return;const mt=(q.merch||'').toLowerCase();rpNew({d:q.merch||'',via:/paypal/.test(mt)?'PayPal':/amazon|amzn/.test(mt)?'Amazon':'Altro',a:q.a,g:q.g,qid:id})};
     el.querySelector('[data-a=no]').onclick=()=>{const i=queue.findIndex(x=>x.id===id),[q]=queue.splice(i,1);saveQueue();trash=[{...q,tipo:'notifica',del:TODAY},...trash].slice(0,100);saveTrash();toast('Scartato (lo trovi nel Cestino)',()=>{queue.splice(i,0,q);trash=trash.filter(x=>x.id!==q.id);saveQueue();saveTrash()});render()}})}
 function renderCestino(){const mov=trash.filter(t=>t.tipo!=='notifica'),not=trash.filter(t=>t.tipo==='notifica');const dd=d=>esc(String(d||'').split('-').reverse().join('/'));
   const li=t=>t.tipo==='notifica'?`<li><span class="d">${esc(t.merch||'Esercente non letto')}<small>notifica del ${dd(t.g)} · scartata il ${dd(t.del)}</small></span><span class="num neg">${eur(-t.a)}</span><span class="acts"><button type="button" class="sm" data-rs="${esc(t.id)}">Rimetti da confermare</button></span></li>`
@@ -607,7 +608,7 @@ function qCard(q){return `<div class="q${!q.c||q.dup?' dub':''}" data-q="${esc(q
  <div class="note">${esc(q.g.split('-').reverse().join('/'))}${q.k?' · proposta da regola «'+esc(q.k.trim())+'»':' · esercente nuovo: scegli tu'}${q.dup?' · <span class="flag">possibile doppione</span>':''}${(()=>{const mp=q.c&&(q.c==='abbonamenti'&&subMatch(q.m,q.merch,q.a)||matchPrev(q.m,q.c,q.a,q.merch));return mp?'<br>Confermando sostituisce la previsione «'+esc(mp.d)+'» da '+eur(mp.a):''})()}</div>
  <div class="form" style="margin-top:8px"><div><label>Categoria</label><select>${'<option value="">Scegli…</option>'+catOpts(q.c,true)}</select></div>
  <label class="chk"><input type="checkbox" data-r${q.k?'':' checked'}> Ricorda per questo esercente</label>
- <div class="acts"><button type="button" class="sm" data-a="no">Scarta</button><button type="button" class="sm pri" data-a="ok">Conferma</button></div></div></div>`}
+ <div class="acts"><button type="button" class="sm" data-a="no">Scarta</button><button type="button" class="sm" data-a="rate">È la prima rata…</button><button type="button" class="sm pri" data-a="ok">Conferma</button></div></div></div>`}
 function prevCands(m,c){return BUD.has(c)||c==='contanti'?[]:items().filter(i=>i.p&&i.m===m&&i.c===c)}
 function matchPrev(m,c,a,text){const cand=prevCands(m,c);if(!cand.length)return null;const t=String(text||'').toLowerCase();
   const byText=cand.find(i=>(i.d||'').toLowerCase().split(/[^a-zà-ù0-9]+/).some(w=>w.length>=3&&!['abbonamento','previsione','stima','luce','conto','versamento','comune'].includes(w)&&t.includes(w)));
@@ -785,23 +786,24 @@ function rpCard(m){const pl=rpPlans().map(p=>({p,s:rpStato(p)})).filter(x=>x.s.f
    <button type="button" class="pri" id="rpn" style="width:100%;margin-bottom:8px">+ Nuovo pagamento a rate</button>
    ${pl.length?`<ul class="up">${pl.map(({p,s})=>`<li data-rp="${esc(p.id)}" style="cursor:pointer;grid-template-columns:1fr auto"><span>${esc(p.d)}${p.via?' <small class="note">('+esc(p.via)+')</small>':''}<br><small class="note">rata ${s.pag+1}/${p.n} il ${esc(s.next.g?s.next.g.slice(8)+' '+MESI[+s.next.g.slice(5,7)-1]:mShort(s.next.m))} · ${eur(s.next.a)}</small></span><span class="num">${eur(s.res)}</span></li>`).join('')}</ul>`:''}</div>`}
 function rpDay(m,day){const [y,mo]=m.split('-').map(Number);return m+'-'+String(Math.min(day,new Date(y,mo,0).getDate())).padStart(2,'0')}
-function rpNew(){
+function rpNew(pre){pre=pre||null;
   $('dform').innerHTML=`<h2 tabindex="-1" autofocus>Nuovo pagamento a rate</h2>
-   <label for="rpd">Cosa hai comprato</label><input id="rpd" placeholder="es. aspirapolvere" autocomplete="off">
-   <p style="margin:12px 0 4px" class="note">Tramite</p><div class="pills">${['Amazon','PayPal','Altro'].map((v,i)=>`<label><input type="radio" name="rpv" value="${v}"${i?'':' checked'}><span>${v}</span></label>`).join('')}</div>
-   <p style="margin:12px 0 4px" class="note">L'importo che scrivi è</p><div class="pills"><label><input type="radio" name="rpm" value="tot" checked><span>il totale</span></label><label><input type="radio" name="rpm" value="rata"><span>la singola rata</span></label></div>
-   <div class="form" style="margin-top:12px"><div><label for="rpa">Importo €</label><input id="rpa" inputmode="decimal" placeholder="0,00" autocomplete="off"></div><div><label for="rpk">Numero di rate</label><input id="rpk" inputmode="numeric" value="3"></div>
-   <div style="grid-column:1/-1"><label for="rpg">Data della prima rata</label><input id="rpg" type="date" value="${TODAY}"></div></div>
+   <label for="rpd">Cosa hai comprato</label><input id="rpd" placeholder="es. aspirapolvere" autocomplete="off" value="${pre?esc(pre.d):''}">${pre?'<p class="note">Dalla notifica: questa è la rata 1. Le altre diventano previsioni nei mesi successivi.</p>':''}
+   <p style="margin:12px 0 4px" class="note">Tramite</p><div class="pills">${['Amazon','PayPal','Altro'].map((v,i)=>`<label><input type="radio" name="rpv" value="${v}"${(pre?pre.via===v:!i)?' checked':''}><span>${v}</span></label>`).join('')}</div>
+   <p style="margin:12px 0 4px" class="note">L'importo che scrivi è</p><div class="pills"><label><input type="radio" name="rpm" value="tot"${pre?'':' checked'}><span>il totale</span></label><label><input type="radio" name="rpm" value="rata"${pre?' checked':''}><span>la singola rata</span></label></div>
+   <div class="form" style="margin-top:12px"><div><label for="rpa">Importo €</label><input id="rpa" inputmode="decimal" placeholder="0,00" autocomplete="off" value="${pre?String(pre.a).replace('.',','):''}"></div><div><label for="rpk">Numero di rate</label><input id="rpk" inputmode="numeric" value="3"></div>
+   <div style="grid-column:1/-1"><label for="rpg">Data della prima rata</label><input id="rpg" type="date" value="${pre?pre.g:TODAY}"></div></div>
    <p class="note" id="rpx"></p>
    <div class="acts" style="margin-top:14px;flex-direction:row-reverse;justify-content:flex-start"><button class="pri" value="ok">Crea le rate</button><button value="x">Annulla</button></div>`;
   const calc=()=>{const a=num($('rpa').value),n=parseInt($('rpk').value,10);if(!(a>0)||!(n>=1&&n<=120))return null;const tot=$('dform').querySelector('[name=rpm]:checked').value==='tot'?a:a*n;const r=Math.floor(tot/n*100)/100,last=Math.round((tot-r*(n-1))*100)/100;return{tot:Math.round(tot*100)/100,n,r,last}};
   const show=()=>{const c=calc();$('rpx').textContent=c?`${c.n} rate da ${eur(c.r)}${c.last!==c.r?' (ultima '+eur(c.last)+')':''} · totale ${eur(c.tot)}`:''};
   ['rpa','rpk'].forEach(k=>$(k).oninput=show);$('dform').querySelectorAll('[name=rpm]').forEach(x=>x.onchange=show);
-  $('dlg').returnValue='';$('dlg').showModal();
+  show();$('dlg').returnValue='';$('dlg').showModal();
   $('dlg').onclose=()=>{if($('dlg').returnValue!=='ok')return;const c=calc(),g1=$('rpg').value||TODAY;if(!c)return toast('Controlla importo e numero di rate');
     const via=$('dform').querySelector('[name=rpv]:checked').value,d=$('rpd').value.trim()||'Acquisto a rate',pl={id:'rp'+uid(),d,via,n:c.n,tot:c.tot,g1};
     const day=+g1.slice(8,10);let made=0;
-    for(let k=1;k<=c.n;k++){const m=addM(g1.slice(0,7),k-1);if(m<cfg.meseIniziale||m>cfg.meseFinale)continue;putItem({id:uid(),m,c:'rate',a:k===c.n?c.last:c.r,d:`${d} ${k}/${c.n} (${via})`,g:rpDay(m,day),p:1,rp:pl.id,rk:k});made++}
+    for(let k=1;k<=c.n;k++){const m=addM(g1.slice(0,7),k-1);if(m<cfg.meseIniziale||m>cfg.meseFinale)continue;const it={id:uid(),m,c:'rate',a:k===c.n?c.last:c.r,d:`${d} ${k}/${c.n} (${via})`,g:rpDay(m,day),p:1,rp:pl.id,rk:k};if(pre&&k===1){delete it.p;it.an=1;it.g=g1}putItem(it);made++}
+    if(pre&&pre.qid){const qi=queue.findIndex(x=>x.id===pre.qid);if(qi>=0){queue.splice(qi,1);saveQueue()}}
     rpPlans().push(pl);saveCfg();toast(`Create ${made} rate: ${d}`);render();setTimeout(rpAuto,300)}}
 function rpOpen(id){const pl=rpPlans().find(p=>p.id===id);if(!pl)return;const s=rpStato(pl);
   $('dform').innerHTML=`<h2 tabindex="-1" autofocus>${esc(pl.d)} <small class="note">(${esc(pl.via||'')})</small></h2>
