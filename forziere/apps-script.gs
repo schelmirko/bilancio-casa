@@ -65,12 +65,20 @@ function doPost(e) {
  * Richiede il servizio avanzato "Gmail API" (Servizi +) e gli oauthScopes nel file appsscript.json. */
 const NEXI_CERCA = 'from:nexi_informa@nexi.it newer_than:3d';
 
+function dec_(d) { // il servizio Gmail può dare il testo già come byte oppure come base64 "web-safe"
+  try {
+    if (Array.isArray(d) || (d && typeof d !== 'string')) return Utilities.newBlob(d).getDataAsString('UTF-8');
+    let s = String(d).replace(/-/g, '+').replace(/_/g, '/').replace(/\s/g, '');
+    while (s.length % 4) s += '=';
+    return Utilities.newBlob(Utilities.base64Decode(s)).getDataAsString('UTF-8');
+  } catch (e) { return ''; }
+}
 function corpo_(part) {
   if (!part) return '';
-  if (part.mimeType === 'text/plain' && part.body && part.body.data) return Utilities.newBlob(Utilities.base64DecodeWebSafe(part.body.data)).getDataAsString('UTF-8');
+  if (part.mimeType === 'text/plain' && part.body && part.body.data) return dec_(part.body.data);
   let html = '';
   for (const p of (part.parts || [])) { const t = corpo_(p); if (t && p.mimeType !== 'text/html') return t; if (t) html = t; }
-  if (!html && part.mimeType === 'text/html' && part.body && part.body.data) html = Utilities.newBlob(Utilities.base64DecodeWebSafe(part.body.data)).getDataAsString('UTF-8');
+  if (!html && part.mimeType === 'text/html' && part.body && part.body.data) html = dec_(part.body.data);
   return html.replace(/<br\s*\/?>|<\/p>|<\/div>|<\/tr>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/[ \t]+/g, ' ');
 }
 function leggiNexi() {
