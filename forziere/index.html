@@ -264,7 +264,7 @@ a{color:#8fd4ff}
 const CATS=[
  ['stipendio','Stipendio',1],['bonus','Bonus',1],
  ['affitto','Versamento conto casa',0],['assicurazioni','Assicurazioni',0],['bollo','Bollo',0],['macchina','Macchina',0],
- ['vodafone','Vodafone',0],['sky','Sky',0],['iliad','Iliad',0],['benzina','Benzina',0],['telepass','Telepass',0],['park','Park',0],['telecamere','Telecamere',0],
+ ['telefonia','Telefonia',0],['tv','Televisione',0],['informatica','Informatica',0],['benzina','Benzina',0],['telepass','Telepass',0],['park','Park',0],['telecamere','Telecamere',0],
  ['wow','WoW',0],['abbonamenti','Abbonamenti',0],['spesa','Spesa',0],['salute','Salute',0],['benessere','Benessere',0],['medicinali','Medicinali',0],['ferie','Ferie',0],['extra','Extra',0],['varie','Varie',0],['imprevisti','Spese indesiderate',0],
  ['amazon','Acquisti Amazon',0],['rate','Pagamento a rate',0],['altro','Altro',0],['etc','Etc',0],['prelievo','Contanti',0],['anticipo','Anticipi per altri',0]];
 const CN=Object.fromEntries(CATS.map(c=>[c[0],c[1]])),INC=new Set(CATS.filter(c=>c[2]).map(c=>c[0])),OUT=CATS.filter(c=>!c[2]).map(c=>c[0]);
@@ -272,13 +272,13 @@ const BUD=new Set(['varie','medicinali','imprevisti']);const BUDX={varie:'amazon
 const MESI=['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];
 const MESIL=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const DEF_RULES=[['esselunga','varie'],['coop','varie'],['conad','varie'],['lidl','varie'],['carrefour','varie'],['eurospin','varie'],['aldi','varie'],['iper','varie'],['tigros','varie'],['ristorante','varie'],['pizzeria','varie'],['trattoria','varie'],['bar ','varie'],['mcdonald','varie'],['deliveroo','varie'],['glovo','varie'],['just eat','varie'],['amazon','amazon'],
- ['vodafone','vodafone'],['iliad','iliad'],['sky','sky'],['telepass','telepass'],['blizzard','wow'],['battle.net','wow'],['aruba','abbonamenti'],['tapo','abbonamenti'],['tp-link','abbonamenti'],['netflix','abbonamenti'],['spotify','abbonamenti'],['disney','abbonamenti'],
+ ['vodafone','telefonia'],['iliad','telefonia'],['sky','tv'],['adobe','informatica'],['anthropic','informatica'],['claude','informatica'],['telepass','telepass'],['blizzard','wow'],['battle.net','wow'],['aruba','abbonamenti'],['tapo','abbonamenti'],['tp-link','abbonamenti'],['netflix','abbonamenti'],['spotify','abbonamenti'],['disney','tv'],
  ['eni ','benzina'],['enilive','benzina'],['q8','benzina'],['esso','benzina'],['tamoil','benzina'],['ip ','benzina'],['carburant','benzina'],['parcheggio','park'],['easypark','park'],['farmacia','medicinali'],
  ['prelievo','prelievo'],['prelevamento','prelievo'],['atm','prelievo'],['bancomat','prelievo']];
 const $=id=>document.getElementById(id);
 /* icone originali in "slot" con bordo per rarità: comune (grigio), non comune (verde), raro (blu), epico (viola), leggendario (arancio) */
 const ICO={stipendio:['🪙','u'],bonus:['💎','e'],affitto:['🏰','u'],assicurazioni:['🛡️','r'],auto:['🛡️','r'],infortuni:['🩹','r'],casa:['🏠','r'],tutela:['⚖️','r'],bollo:['📯','c'],macchina:['🔧','c'],
- vodafone:['📱','c'],sky:['📡','c'],iliad:['📶','c'],benzina:['⛽','c'],telepass:['🛣️','c'],park:['🅿️','c'],telecamere:['📹','c'],wow:['🐉','e'],abbonamenti:['📜','c'],
+ telefonia:['📱','c'],tv:['📡','c'],informatica:['💻','c'],benzina:['⛽','c'],telepass:['🛣️','c'],park:['🅿️','c'],telecamere:['📹','c'],wow:['🐉','e'],abbonamenti:['📜','c'],
  spesa:['🍖','r'],salute:['🧪','u'],benessere:['🌿','u'],medicinali:['💊','u'],ferie:['🗺️','l'],extra:['🧶','r'],varie:['🎒','r'],imprevisti:['⚡','l'],rate:['⛓️','c'],amazon:['📦','r'],altro:['❔','c'],prelievo:['💰','u'],etc:['🗂️','c'],anticipo:['🤝','c']};
 const ic=c=>ICO[c]?`<span class="ico q-${ICO[c][1]}" aria-hidden="true">${ICO[c][0]}</span>`:'';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1024,13 +1024,20 @@ function scadenze(){const out=[],day=+TODAY.slice(8),[Y,M]=CUR.split('-').map(Nu
 function notifScad(force){if(!('Notification' in window)||Notification.permission!=='granted')return;for(const x of scadenze()){const k='cp-n-'+x.k+'-'+TODAY;if(!force&&localStorage.getItem(k))continue;localStorage.setItem(k,'1');
     navigator.serviceWorker?.ready.then(r=>r.showNotification('Il Forziere della Corona di Ghiaccio',{body:x.t,icon:'icon-192.png',badge:'icon-192.png',tag:x.k})).catch(()=>{try{new Notification('Il Forziere della Corona di Ghiaccio',{body:x.t,icon:'icon-192.png'})}catch{}})}}
 /* una tantum: con il saldo "conto + contanti" i contanti futuri sono entrate previste, non versamenti */
+/* 8/12: categorie raggruppate (Telefonia, Televisione, Informatica) */
+function migrCat2(){if(!cfg||cfg.cat2)return;const MAP={vodafone:'telefonia',iliad:'telefonia',sky:'tv'},ys=new Set();
+  const to=i=>MAP[i.c]||(i.c==='abbonamenti'&&/disney/i.test(i.d||'')?'tv':i.c==='abbonamenti'&&/adobe|claude/i.test(i.d||'')?'informatica':null);
+  for(const y in years)for(const i of years[y]){const n=to(i);if(n){if(!i.d)i.d=CN[i.c]||i.c;i.c=n;ys.add(y)}}
+  for(const q of queue){const n=to(q);if(n)q.c=n}
+  if(Array.isArray(cfg.regole)){cfg.regole=cfg.regole.map(([k,c])=>[k,MAP[c]||(/disney/i.test(k)?'tv':c)]);for(const r of [['adobe','informatica'],['anthropic','informatica'],['claude','informatica']])if(!cfg.regole.some(x=>x[0]===r[0]))cfg.regole.push(r)}
+  cfg.cat2=1;ys.forEach(y=>saveYear(y));saveQueue();saveCfg()}
 function migrCash3(){if(!cfg||cfg.cash3)return;const ys=new Set();for(const i of items())if(i.c==='prelievo'&&i.rv&&i.p&&i.m>CUR){delete i.rv;i.ric=1;i.d='Contanti ricevuti previsti';ys.add(i.m.slice(0,4))}cfg.cash3=1;saveCfg();ys.forEach(y=>saveYear(y))}
 function boot(){if(!cfg){showEmpty();return}if(!loaded){loaded=true;$('status').innerHTML='';route();setTimeout(()=>notifScad(false),1500)}else if(!$('dlg').open)render()}
 let refreshing=false,fresh=false,autoDone=false,hiddenAt=0;
 /* finché i dati non sono aggiornati dal foglio blocco i tocchi: così non si salva mai sopra dati vecchi (es. un movimento aggiunto da un altro telefono) */
 function syncOv(on){let o=$('syncov');if(!o){o=document.createElement('div');o.id='syncov';o.innerHTML='<span>⟳ Aggiorno i dati dal foglio…</span>';document.body.appendChild(o)}o.style.display=on?'flex':'none'}
 async function refresh(force,block){if(refreshing||pending>0||(!force&&$('dlg').open))return;refreshing=true;if(block&&loaded)syncOv(true);
-  try{if(Object.keys(dirty).length)await flushDirty();const j=await apiGet();if(pending>0)return;docs={...(j.dati||{}),...dirty};notifRows=j.notifiche||[];saveCache();applyDocs();fresh=true;if(cfg){scxImport();scxRetry()}if(cfg&&!cfg.cash2)migrCash();if(cfg&&!cfg.cash3)migrCash3();boot();if(cfg&&!autoDone){autoDone=true;setTimeout(()=>{autoFissi();rpAuto()},300)}if(!force)syncSheet(false);if(!loaded&&!cfg)return}
+  try{if(Object.keys(dirty).length)await flushDirty();const j=await apiGet();if(pending>0)return;docs={...(j.dati||{}),...dirty};notifRows=j.notifiche||[];saveCache();applyDocs();fresh=true;if(cfg){scxImport();scxRetry()}if(cfg&&!cfg.cash2)migrCash();if(cfg&&!cfg.cash3)migrCash3();if(cfg&&!cfg.cat2)migrCat2();boot();if(cfg&&!autoDone){autoDone=true;setTimeout(()=>{autoFissi();rpAuto()},300)}if(!force)syncSheet(false);if(!loaded&&!cfg)return}
   catch(e){if(!loaded)$('status').innerHTML='<p class="msg">Non riesco a raggiungere il foglio Google ('+esc(e.message||e)+'). Controlla la connessione; se il problema resta, in Impostazioni puoi cambiare collegamento.</p>';else if(block)toast('Foglio non raggiungibile: vedi i dati dell\'ultima apertura. Quello che inserisci resta sul telefono e lo invio appena possibile.')}
   finally{refreshing=false;syncOv(false)}}
 function showSetup(msg){$('home').hidden=true;$('status').innerHTML=`<div class="card" style="max-width:560px"><h2>Collega il tuo foglio Google</h2>
