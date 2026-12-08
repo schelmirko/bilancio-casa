@@ -56,3 +56,44 @@ function doPost(e) {
     return out_({ ok: false, err: 'operazione sconosciuta' });
   } finally { lock.releaseLock(); }
 }
+
+/* ===== Mail Nexi "Operazione autorizzata" → scheda Notifiche =====
+ * Una volta sola: scegli "attivaNexi" nel menu delle funzioni in alto e premi Esegui, poi autorizza (Google chiede di leggere la posta).
+ * Da lì lo script controlla la Gmail ogni 5 minuti e porta nel Forziere solo le mail nuove (si ricorda quelle già lette).
+ * La prima volta parte dalle mail di oggi in poi. */
+const NEXI_CERCA = 'from:nexi_informa@nexi.it newer_than:3d';
+
+function attivaNexi() {
+  disattivaNexi();
+  const pr = PropertiesService.getScriptProperties();
+  if (!pr.getProperty('nexiDa')) pr.setProperty('nexiDa', String(new Date(new Date().setHours(0, 0, 0, 0)).getTime()));
+  ScriptApp.newTrigger('leggiNexi').timeBased().everyMinutes(5).create();
+  leggiNexi();
+}
+function disattivaNexi() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'leggiNexi').forEach(t => ScriptApp.deleteTrigger(t));
+}
+function leggiNexi() {
+  const pr = PropertiesService.getScriptProperties();
+  const da = Number(pr.getProperty('nexiDa') || 0);
+  let visti = []; try { visti = JSON.parse(pr.getProperty('nexiVisti') || '[]'); } catch (e) {}
+  const nuove = [];
+  for (const th of GmailApp.search(NEXI_CERCA, 0, 50)) {
+    for (const m of th.getMessages()) {
+      const id = m.getId();
+      if (visti.indexOf(id) >= 0 || m.getDate().getTime() < da) continue;
+      visti.push(id);
+      if (!/autorizzat/i.test(m.getSubject() + ' ' + m.getPlainBody())) continue;
+      const corpo = m.getPlainBody() || '';
+      const prendi = k => { const r = corpo.match(new RegExp(k + '\\s*:\\s*([^\\n\\r]+)', 'i')); return r ? r[1].trim() : ''; };
+      const imp = prendi('IMPORTO'); if (!imp) continue;
+      nuove.push([m.getDate(), 'Nexi (mail)', 'DATA: ' + prendi('DATA') + '\nPRESSO: ' + prendi('PRESSO') + '\nIMPORTO: ' + imp]);
+    }
+  }
+  if (nuove.length) {
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try { const sh = foglio_('Notifiche', ['ricevuta', 'app', 'testo']); nuove.sort((a, b) => a[0] - b[0]).forEach(r => sh.appendRow(r)); }
+    finally { lock.releaseLock(); }
+  }
+  pr.setProperty('nexiVisti', JSON.stringify(visti.slice(-300)));
+}

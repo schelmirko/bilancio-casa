@@ -613,7 +613,12 @@ function ingest(ps){const auto=cfg.autoAbbina;let autoN=0,dupN=0;
   for(const p of ps){const gs=guess(p.merch);p.c=gs?.c||'';p.k=gs?.k||'';p.dup=isDup(p);if(p.dup)dupN++;
     if(auto&&gs&&!p.dup){const mp=matchPrev(p.m,p.c,p.a,p.merch);if(mp)removeItem(mp.id);putItem({id:uid(),m:p.m,c:p.c,a:p.a,d:mp?mp.d:p.merch,g:p.g,an:1});autoN++}/* an: registrato in automatico da notifica */else queue.push(p)}
   saveQueue();toast(ps.length+' pagamenti letti'+(autoN?', '+autoN+' registrati in automatico':'')+(dupN?', '+dupN+' possibili doppioni':''))}
-function rowsToPs(rows){let ps=[];for(const row of rows){const ts=String(row[0]||''),txt=String(row[2]||row[1]||'');const dm=ts.match(/(\d{4})-(\d{2})-(\d{2})/)||ts.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+/* mail Nexi "Operazione autorizzata" lette dallo script del foglio: righe DATA / PRESSO / IMPORTO */
+function parseNexi(txt,defG){const f=k=>{const m=txt.match(new RegExp(k+'\\s*:\\s*([^\\n]+)','i'));return m?m[1].trim():''};const im=f('IMPORTO');if(!im)return null;
+  let s=(im.match(/[\d.,]+/)||[''])[0];if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(/,/g,'');const a=parseFloat(s);if(!(a>0))return null;
+  const dt=f('DATA');let g=defG||TODAY,m;if(m=dt.match(/(\d{4})-(\d{2})-(\d{2})/))g=m[1]+'-'+m[2]+'-'+m[3];else if(m=dt.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/))g=(m[3].length===2?'20'+m[3]:m[3])+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
+  const merch=f('PRESSO').replace(/\s+/g,' ').slice(0,50)||'Nexi';return{id:uid(),g,m:g.slice(0,7),a:Math.round(a*100)/100,merch,raw:('Nexi: '+merch+' '+a.toFixed(2)+' EUR '+dt).slice(0,200)}}
+function rowsToPs(rows){let ps=[];for(const row of rows){const ts=String(row[0]||''),txt=String(row[2]||row[1]||'');if(/IMPORTO\s*:/i.test(txt)&&/PRESSO\s*:/i.test(txt)){const p=parseNexi(txt,ts.slice(0,10).match(/\d{4}-\d{2}-\d{2}/)?ts.slice(0,10):TODAY);if(p)ps.push(p);continue}const dm=ts.match(/(\d{4})-(\d{2})-(\d{2})/)||ts.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
     const g=dm?(dm[1].length===4?dm[1]+'-'+dm[2]+'-'+dm[3]:dm[3]+'-'+dm[2].padStart(2,'0')+'-'+dm[1].padStart(2,'0')):TODAY;
     if(/accredit|ricarica|ricevuto|rimborso/i.test(txt))continue;ps=ps.concat(parseText(txt,g))}return ps}
 /* rilegge le notifiche già arrivate da una data: quelle che non risultano registrate tornano da confermare */
