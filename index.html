@@ -553,10 +553,13 @@ function subMatch(m,merch,a){const t=String(merch||'').toLowerCase().replace(/\s
 function subConfirm(it,p){removeItem(it.id);const nw={...it,a:p.a,g:p.g,an:1,nm:p.merch};delete nw.p;delete nw.af;putItem(nw);(cfg.subAlias??={})[String(p.merch||'').toLowerCase().replace(/\s+/g,' ').trim()]=it.d;saveCfg()}
 /* bollette (mail Octopus lette dallo script): aggiornano l'importo della previsione utenze di luce/gas del mese di scadenza, poi si confermano alla data (bl:1) */
 const BOLFEE=0.5;/* costo fisso di ogni addebito bolletta (detto da Mirko) */
-function bolApply(p){const isGas=p.bl==='gas',ok=i=>{const d=(i.d||'').toLowerCase();return isGas?/gas/.test(d):(/luce|elettric|energia/.test(d)||!/gas/.test(d))};
-  const m=p.scad.slice(0,7);let it=null;for(const mm of [m,addM(m,-1),addM(m,1)]){it=items().find(i=>i.c==='utenze'&&i.p&&i.m===mm&&ok(i));if(it)break}
-  if(!it)return null;const old=it.a;it.a=Math.round((p.a+BOLFEE)*100)/100;if(!it.g)it.g=p.scad;it.bl=1;saveYear(it.m.slice(0,4));return `${isGas?'Gas':'Luce'} di ${MESI[+it.m.slice(5,7)-1]}: da ${eur(old)} a ${eur(it.a)}`}
-function ingest(ps){const bm=[];ps=ps.filter(p=>{if(!p.bl)return true;const r=bolApply(p);if(r){bm.push(r);return false}p.merch='Bolletta '+p.bl;p.g=p.scad;p.m=p.scad.slice(0,7);return true});if(bm.length)setTimeout(()=>toast('Bollette aggiornate: '+bm.join(' · ')),700);if(!ps.length){render();return}const auto=cfg.autoAbbina;let autoN=0,dupN=0;
+function bolApply(p){const isGas=p.bl==='gas',ok=i=>{const d=(i.d||'').toLowerCase();return isGas?/gas/.test(d):(/luce|elettric|energia/.test(d)||!/gas/.test(d))},bk=p.bl+'|'+p.scad+'|'+p.a;
+  const done=items().find(i=>i.bk===bk);if(done)return '';/* bolletta già applicata */
+  const m=p.scad.slice(0,7),ms=[addM(m,-1),m,addM(m,1)],dist=i=>Math.abs(new Date((i.g||i.m+'-15')+'T12:00')-new Date(p.scad+'T12:00'));
+  /* la previsione più vicina alla scadenza tra mese prima, stesso mese e mese dopo (es. gas pagato a inizio mese ma registrato a fine mese prima), non già aggiornata da un'altra bolletta */
+  const it=items().filter(i=>i.c==='utenze'&&i.p&&!i.bl&&ms.includes(i.m)&&ok(i)).sort((a,b)=>dist(a)-dist(b))[0];
+  if(!it)return null;const old=it.a;it.a=Math.round((p.a+BOLFEE)*100)/100;if(!it.g)it.g=p.scad;it.bl=1;it.bk=bk;saveYear(it.m.slice(0,4));return `${isGas?'Gas':'Luce'} di ${MESI[+it.m.slice(5,7)-1]}: da ${eur(old)} a ${eur(it.a)}`}
+function ingest(ps){const bm=[];ps=ps.filter(p=>{if(!p.bl)return true;const r=bolApply(p);if(r!=null){if(r)bm.push(r);return false}p.merch='Bolletta '+p.bl;p.g=p.scad;p.m=p.scad.slice(0,7);return true});if(bm.length)setTimeout(()=>toast('Bollette aggiornate: '+bm.join(' · ')),700);if(!ps.length){render();return}const auto=cfg.autoAbbina;let autoN=0,dupN=0;
   for(const p of ps){const sm=auto&&subMatch(p.m,p.merch,p.a);if(sm){subConfirm(sm,p);autoN++;continue}const gs=guess(p.merch);p.c=items().some(i=>i.rp&&i.p&&i.m===p.m&&Math.abs(i.a-p.a)<.01)?'rate':gs?.c||'';p.k=gs?.k||'';p.dup=isDup(p);if(p.dup)dupN++;
     if(auto&&gs&&!p.dup){const mp=matchPrev(p.m,p.c,p.a,p.merch);if(mp)removeItem(mp.id);putItem({id:uid(),m:p.m,c:p.c,a:p.a,d:mp?mp.d:p.merch,g:p.g,an:1});autoN++}/* an: registrato in automatico da notifica */else queue.push(p)}
   saveQueue();toast(ps.length+' pagamenti letti'+(autoN?', '+autoN+' registrati in automatico':'')+(dupN?', '+dupN+' possibili doppioni':''))}
