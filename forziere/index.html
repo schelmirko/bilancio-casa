@@ -228,6 +228,7 @@ a{color:#8fd4ff}
 .alr{border-color:#ffb347}
 #syncov span{background:#061630;border-color:#bfe6ff;color:#eaf5ff}
 .tri{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px;margin:10px 0 4px}.tri>div{background:rgb(3 7 14/.6);border:1px solid #2f4560;border-radius:8px;padding:8px 10px}.tri span{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}.tri span .ico{width:24px;height:24px;font-size:13px;margin:0}.tri b{display:block;font-size:20px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.am .lnk{background:none;border:0;color:inherit;font:inherit;padding:4px 2px;min-height:0;text-decoration:underline;cursor:pointer;box-shadow:none;text-shadow:none}.am td,.am th{white-space:nowrap}.am td.cm{background:rgb(90 184 255/.12)}.am td.fu{font-style:italic;opacity:.85}.am td:first-child .ico{transform:scale(.7);margin:-6px 0 -6px -6px}.am td:first-child,.am th:first-child{position:sticky;left:0;background:#0a1424;z-index:1;white-space:normal;min-width:110px;max-width:130px;font-size:13px;line-height:1.2}
 [hidden]{display:none!important}
 .foot{text-align:center;color:var(--mut);font-size:13px;padding:18px 12px calc(18px + env(safe-area-inset-bottom))}
 @media(prefers-reduced-motion:no-preference){.bar{transition:width .3s}}
@@ -306,10 +307,10 @@ function compute(){
   for(const m of months()){
     const cats=new Proxy({},{get:(t,k)=>k in t||typeof k!=='string'?t[k]:{v:0,a:0,p:0}});let ent=0,usc=0,unconf=0;
     for(const [c] of CATS){const x=by[m]?.[c];if(!x){cats[c]={v:0,a:0,p:0};continue}
-      let v,u;if(c==='prelievo'){v=x.a+x.p;ent+=v;usc+=x.u;cats[c]={v,a:x.a,p:x.p,u:false};continue}if(c==='contanti'){const cu=x.u+Object.values(by[m]).reduce((t,o)=>t+(o.cs||0),0);v=m<CUR?x.a:x.a+Math.max(0,x.p-cu-x.a);u=false}else if(BUD.has(c)){v=m<CUR?x.a:Math.max(x.a,x.p);u=false}/* budget: mese chiuso = speso reale (0 se nulla), mese in corso e futuri = il più alto tra speso e budget */else{v=x.a+x.p;u=m<CUR&&x.p>0}if(u)unconf++;
-      cats[c]={v,a:x.a,p:x.p,u};INC.has(c)?ent+=v-x.x:usc+=Math.max(0,v-x.x-x.cs)}/* x: già compreso nel saldo iniziale: conta nelle analisi, non nel saldo *//* pr: pagato coi contanti già prelevati, il conto è già sceso al prelievo *//* cs: pagato coi contanti da versare, non esce dal conto */
+      let v,u;if(c==='prelievo'){v=x.a+x.p;ent+=v;usc+=x.u;cats[c]={v,a:x.a,p:x.p,u:false,net:v,nu:x.u};continue}if(c==='contanti'){const cu=x.u+Object.values(by[m]).reduce((t,o)=>t+(o.cs||0),0);v=m<CUR?x.a:x.a+Math.max(0,x.p-cu-x.a);u=false}else if(BUD.has(c)){v=m<CUR?x.a:Math.max(x.a,x.p);u=false}/* budget: mese chiuso = speso reale (0 se nulla), mese in corso e futuri = il più alto tra speso e budget */else{v=x.a+x.p;u=m<CUR&&x.p>0}if(u)unconf++;
+      const net=INC.has(c)?v-x.x:Math.max(0,v-x.x-x.cs);cats[c]={v,a:x.a,p:x.p,u,net};INC.has(c)?ent+=net:usc+=net}/* x: già compreso nel saldo iniziale: conta nelle analisi, non nel saldo *//* pr: pagato coi contanti già prelevati, il conto è già sceso al prelievo *//* cs: pagato coi contanti da versare, non esce dal conto */
     const F=cats.ferie;if(BUD.has('ferie')&&F.p>0&&m>=CUR){/* ferie: integra spesa ed extra, lo sforamento di queste scala dal budget ferie */
-      const ov=Math.max(0,cats.spesa.a-cats.spesa.p)+Math.max(0,cats.extra.a-cats.extra.p),nv=Math.max(F.a,F.p-ov);usc+=nv-F.v;F.v=nv;F.ov=ov}
+      const ov=Math.max(0,cats.spesa.a-cats.spesa.p)+Math.max(0,cats.extra.a-cats.extra.p),nv=Math.max(F.a,F.p-ov);usc+=nv-F.v;F.net=(F.net||0)+nv-F.v;F.v=nv;F.ov=ov}
     const r={m,ini:bal,ent,usc,cats,unconf};bal+=ent-usc;r.fin=bal;r.real=cfg.saldiReali?.[m];res.push(r)}
   return res}
 
@@ -521,17 +522,37 @@ function renderRegistro(R){
 /* ---------- Anni ---------- */
 function renderAnni(R){
   const ys=[...new Set(R.map(r=>r.m.slice(0,4)))];
-  const agg=y=>{const rs=R.filter(r=>r.m.startsWith(y));const o={n:rs.length,ent:0,usc:0,fin:rs[rs.length-1].fin,ini:rs[0].ini,c:{}};for(const r of rs){o.ent+=r.ent;o.usc+=r.usc;for(const c in r.cats)o.c[c]=(o.c[c]||0)+r.cats[c].v}return o};
+  const agg=y=>{const rs=R.filter(r=>r.m.startsWith(y));const o={n:rs.length,ent:0,usc:0,fin:rs[rs.length-1].fin,ini:rs[0].ini,c:{}};for(const r of rs){o.ent+=r.ent;o.usc+=r.usc;for(const c in r.cats){o.c[c]=(o.c[c]||0)+(r.cats[c].net||0);o.nu=(o.nu||0)+(r.cats[c].nu||0)}}return o};/* net: quanto la voce pesa davvero su entrate/uscite (stesso calcolo del saldo) */
   const A=Object.fromEntries(ys.map(y=>[y,agg(y)]));const mxNet=Math.max(1,...ys.map(y=>Math.abs(A[y].ent-A[y].usc)));
   $('v-anni').innerHTML=`<h2>Riepilogo per anno solare</h2><p class="note">${ys[0]} e ${ys[ys.length-1]} sono anni parziali (${A[ys[0]].n} e ${A[ys[ys.length-1]].n} mesi). Gli anni futuri sono previsioni.</p>
-  <div class="card" style="margin-bottom:20px">${ys.map(y=>{const n=A[y].ent-A[y].usc;return `<div class="row"><span>${y}</span><span><div class="bar${n>=0?' in':''}" style="width:${(Math.abs(n)/mxNet*100).toFixed(1)}%"></div></span><span class="num ${n<0?'neg':'pos'}">${n>=0?'+':''}${eurS0(n)}</span></div>`}).join('')}<p class="note">Risparmio netto dell'anno (entrate meno uscite).</p></div>
+  <div class="card" style="margin-bottom:20px">${ys.map(y=>{const n=A[y].ent-A[y].usc;return `<div class="row"><span>${y}</span><span><div class="bar${n>=0?' in':''}" style="width:${(Math.abs(n)/mxNet*100).toFixed(1)}%"></div></span><span class="num ${n<0?'neg':'pos'}">${n>=0?'+':''}${eurS0(n)}</span></div>`}).join('')}<p class="note">Risparmio netto dell'anno (entrate meno uscite). Contano anche i contanti ricevuti e le spese pagate in contanti; prelievi, versamenti di contanti e anticipi per altri spostano soldi e non contano.</p></div>
   <div class="scroll card" style="padding:0"><table><thead><tr><th>Voce</th>${ys.map(y=>`<th>${y}</th>`).join('')}</tr></thead><tbody>
   <tr><td>Saldo inizio anno</td>${ys.map(y=>`<td>${eurS0(A[y].ini)}</td>`).join('')}</tr>
-  ${CATS.map(c=>`<tr><td>${esc(c[1])}</td>${ys.map(y=>`<td class="${c[2]?'pos':''}">${A[y].c[c[0]]?eur0(c[2]?A[y].c[c[0]]:-A[y].c[c[0]]):''}</td>`).join('')}</tr>`).join('')}
+  ${CATS.filter(c=>ys.some(y=>Math.abs(A[y].c[c[0]]||0)>.004)).map(c=>{const inc=c[2]||c[0]==='prelievo';return `<tr><td>${ic(c[0])}${esc(c[0]==='prelievo'?'Contanti ricevuti':c[1])}</td>${ys.map(y=>`<td class="${inc?'pos':''}">${A[y].c[c[0]]?eur0(inc?A[y].c[c[0]]:-A[y].c[c[0]]):''}</td>`).join('')}</tr>`}).join('')}
+  ${ys.some(y=>A[y].nu>.004)?`<tr><td>${ic('prelievo')}Contanti usati (non costo)</td>${ys.map(y=>`<td>${A[y].nu?eur0(-A[y].nu):''}</td>`).join('')}</tr>`:''}
   <tr><td><b>Entrate</b></td>${ys.map(y=>`<td class="pos"><b>${eurS0(A[y].ent)}</b></td>`).join('')}</tr>
   <tr><td><b>Uscite</b></td>${ys.map(y=>`<td class="neg"><b>${eurS0(-A[y].usc)}</b></td>`).join('')}</tr>
-  <tr><td><b>Saldo fine anno</b></td>${ys.map(y=>`<td><b>${eurS0(A[y].fin)}</b></td>`).join('')}</tr></tbody></table></div>`;
+  <tr><td><b>Saldo fine anno</b><br><small class="note">conto + contanti</small></td>${ys.map(y=>`<td><b>${eurS0(A[y].fin)}</b></td>`).join('')}</tr></tbody></table></div>`+annoMesi(R,ys);
+  $('v-anni').querySelectorAll('[data-ay]').forEach(b=>b.onclick=()=>{AY=b.dataset.ay;renderAnni(R)});
+  $('v-anni').querySelectorAll('[data-am]').forEach(b=>b.onclick=()=>{sel=b.dataset.am;mFilt='';go('mese')});
 }
+/* un anno intero mese per mese */
+let AY=null;
+function annoMesi(R,ys){if(!ys.includes(AY))AY=ys.includes(CUR.slice(0,4))?CUR.slice(0,4):ys[0];
+  const rs=R.filter(r=>r.m.startsWith(AY)),rk={};
+  const cats=CATS.filter(c=>rs.some(r=>Math.abs(r.cats[c[0]]?.net||0)>.004));const anyU=rs.some(r=>(r.cats.prelievo?.nu||0)>.004);
+  const td=(r,v,cl)=>`<td class="${cl||''}${r.m===CUR?' cm':''}${r.m>CUR?' fu':''}">${v}</td>`;
+  return `<h2 style="margin-top:26px">Mese per mese</h2><div class="acts" style="justify-content:flex-start;flex-wrap:wrap">${ys.map(y=>`<button type="button" class="sm${y===AY?' pri':''}" data-ay="${y}">${y}</button>`).join('')}</div>
+  <p class="note">Mesi passati con i movimenti reali, mesi futuri (in corsivo) con le previsioni. Tocca un mese per aprirlo.</p>
+  <div class="scroll card" style="padding:0"><table class="am"><thead><tr><th>Voce</th>${rs.map(r=>`<th><button type="button" class="lnk" data-am="${r.m}">${MESI[+r.m.slice(5)-1]}</button></th>`).join('')}<th>Totale</th></tr></thead><tbody>
+  <tr><td>Saldo inizio</td>${rs.map(r=>td(r,eurS0(r.ini))).join('')}<td></td></tr>
+  ${cats.map(c=>{const inc=c[2]||c[0]==='prelievo',t=rs.reduce((s,r)=>s+(r.cats[c[0]]?.net||0),0);return `<tr><td>${ic(c[0])}${esc(c[0]==='prelievo'?'Contanti ricevuti':c[1])}</td>${rs.map(r=>{const v=r.cats[c[0]]?.net||0;return td(r,v?eur0(inc?v:-v):'',inc?'pos':'')}).join('')}<td class="${inc?'pos':''}"><b>${t?eur0(inc?t:-t):''}</b></td></tr>`}).join('')}
+  ${anyU?`<tr><td>${ic('prelievo')}Contanti usati (non costo)</td>${rs.map(r=>{const v=r.cats.prelievo?.nu||0;return td(r,v?eur0(-v):'')}).join('')}<td><b>${eur0(-rs.reduce((s,r)=>s+(r.cats.prelievo?.nu||0),0))}</b></td></tr>`:''}
+  <tr><td><b>Entrate</b></td>${rs.map(r=>td(r,'<b>'+eurS0(r.ent)+'</b>','pos')).join('')}<td class="pos"><b>${eurS0(rs.reduce((s,r)=>s+r.ent,0))}</b></td></tr>
+  <tr><td><b>Uscite</b></td>${rs.map(r=>td(r,'<b>'+eurS0(-r.usc)+'</b>','neg')).join('')}<td class="neg"><b>${eurS0(-rs.reduce((s,r)=>s+r.usc,0))}</b></td></tr>
+  <tr><td><b>Differenza</b></td>${rs.map(r=>{const n=r.ent-r.usc;return td(r,(n>=0?'+':'')+eurS0(n),n<0?'neg':'pos')}).join('')}<td><b>${(()=>{const n=rs.reduce((s,r)=>s+r.ent-r.usc,0);return (n>=0?'+':'')+eurS0(n)})()}</b></td></tr>
+  <tr><td><b>Saldo fine mese</b></td>${rs.map(r=>td(r,'<b>'+eurS0(r.fin)+'</b>',r.fin<0?'neg':'')).join('')}<td></td></tr>
+  </tbody></table></div>`}
 
 /* ---------- Analisi: come sono suddivise le spese in un periodo ---------- */
 const AN={per:'m0',da:null,a:null,solo:false,open:{}};
