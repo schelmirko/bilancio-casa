@@ -265,7 +265,7 @@ const CATS=[
  ['stipendio','Stipendio',1],['bonus','Bonus',1],
  ['affitto','Versamento conto casa',0],['assicurazioni','Assicurazioni',0],['bollo','Bollo',0],['macchina','Macchina',0],
  ['vodafone','Vodafone',0],['sky','Sky',0],['iliad','Iliad',0],['benzina','Benzina',0],['telepass','Telepass',0],['park','Park',0],['telecamere','Telecamere',0],
- ['wow','WoW',0],['abbonamenti','Abbonamenti',0],['salute','Salute',0],['benessere','Benessere',0],['medicinali','Medicinali',0],['ferie','Ferie',0],['extra','Extra',0],['varie','Varie',0],['imprevisti','Spese indesiderate',0],
+ ['wow','WoW',0],['abbonamenti','Abbonamenti',0],['spesa','Spesa',0],['salute','Salute',0],['benessere','Benessere',0],['medicinali','Medicinali',0],['ferie','Ferie',0],['extra','Extra',0],['varie','Varie',0],['imprevisti','Spese indesiderate',0],
  ['amazon','Acquisti Amazon',0],['rate','Pagamento a rate',0],['altro','Altro',0],['prelievo','Contanti',0],['anticipo','Anticipi per altri',0]];
 const CN=Object.fromEntries(CATS.map(c=>[c[0],c[1]])),INC=new Set(CATS.filter(c=>c[2]).map(c=>c[0])),OUT=CATS.filter(c=>!c[2]).map(c=>c[0]);
 const BUD=new Set(['varie','medicinali','imprevisti']);/* categorie a budget: il reale sostituisce la previsione del mese */
@@ -279,7 +279,7 @@ const $=id=>document.getElementById(id);
 /* icone originali in "slot" con bordo per rarità: comune (grigio), non comune (verde), raro (blu), epico (viola), leggendario (arancio) */
 const ICO={stipendio:['🪙','u'],bonus:['💎','e'],affitto:['🏰','u'],assicurazioni:['🛡️','r'],auto:['🛡️','r'],infortuni:['🩹','r'],casa:['🏠','r'],tutela:['⚖️','r'],bollo:['📯','c'],macchina:['🔧','c'],
  vodafone:['📱','c'],sky:['📡','c'],iliad:['📶','c'],benzina:['⛽','c'],telepass:['🛣️','c'],park:['🅿️','c'],telecamere:['📹','c'],wow:['🐉','e'],abbonamenti:['📜','c'],
- salute:['🧪','u'],benessere:['🌿','u'],medicinali:['💊','u'],ferie:['🗺️','l'],extra:['🧶','r'],varie:['🎒','r'],imprevisti:['⚡','l'],rate:['⛓️','c'],amazon:['📦','r'],altro:['❔','c'],prelievo:['💰','u'],anticipo:['🤝','c']};
+ spesa:['🍖','r'],salute:['🧪','u'],benessere:['🌿','u'],medicinali:['💊','u'],ferie:['🗺️','l'],extra:['🧶','r'],varie:['🎒','r'],imprevisti:['⚡','l'],rate:['⛓️','c'],amazon:['📦','r'],altro:['❔','c'],prelievo:['💰','u'],anticipo:['🤝','c']};
 const ic=c=>ICO[c]?`<span class="ico q-${ICO[c][1]}" aria-hidden="true">${ICO[c][0]}</span>`:'';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let PRIV=localStorage.getItem('cp-priv')==='1';
@@ -705,7 +705,7 @@ function renderImpost(){
    <p class="note">Spento: ogni pagamento resta da confermare con la categoria proposta. Gli esercenti nuovi e i possibili doppioni chiedono sempre conferma.</p></div>
    <div class="card"><h2>Regole esercente → categoria <span class="note">(${rules().length})</span></h2>
    <form id="rf" class="form"><div><label for="rk">Parola nel nome esercente</label><input id="rk" placeholder="es. esselunga"></div><div><label for="rc">Categoria</label><select id="rc">${catOpts('varie',true)}</select></div><button type="submit">Aggiungi regola</button></form>
-   <ul class="list" style="max-height:300px;overflow:auto">${rules().map((r,i)=>`<li><span class="d">${esc(r[0].trim())}<small>${esc(CN[r[1]]||r[1])}</small></span><span></span><span class="acts"><button type="button" class="sm" data-rd="${i}">Togli</button></span></li>`).join('')}</ul></div></div>
+   <ul class="list" style="max-height:300px;overflow:auto">${rules().map((r,i)=>`<li><span class="d">${esc(r[0].trim())}<small>${esc(CN[r[1]]||r[1])}</small></span><span></span><span class="acts"><button type="button" class="sm" data-re="${i}">Modifica</button><button type="button" class="sm" data-rd="${i}">Togli</button></span></li>`).join('')}</ul></div></div>
    <div class="card" style="margin-top:20px"><h2>Cambia l'importo di una voce ricorrente</h2>
    <p class="note" style="margin-top:0">Cambia l'importo di una voce prevista in tutti i mesi a partire da quello scelto. I movimenti già confermati non vengono toccati.</p>
    ${(()=>{const G={};for(const i of items()){if(!i.p||i.m<CUR)continue;const d=(i.d||CN[i.c]).trim(),k=i.c+'|'+d.toLowerCase();(G[k]??={k,c:i.c,d,n:0,a:i.a,m:i.m}).n++;if(i.m<G[k].m){G[k].m=i.m;G[k].a=i.a}}
@@ -759,6 +759,10 @@ function renderImpost(){
   if($('pjx'))$('pjx').onclick=()=>{if(!confirm('Togliere tutte le previsioni create dal prolungamento?'))return;pjClear(true);toast('Prolungamento tolto');render()};
   $('sauto').onchange=e=>{cfg.autoAbbina=e.target.checked;saveCfg();render()};
   $('rf').onsubmit=e=>{e.preventDefault();const k=$('rk').value.trim().toLowerCase();if(!k)return;cfg.regole=rules().filter(r=>r[0]!==k);cfg.regole.unshift([k,$('rc').value]);saveCfg();render()};
+  $('v-impostazioni').querySelectorAll('[data-re]').forEach(b=>b.onclick=()=>{const i=+b.dataset.re,r=rules()[i];if(!r)return;
+    $('dform').innerHTML=`<h2 tabindex="-1">Modifica regola</h2><p class="note">Quando il nome dell'esercente contiene questa parola, il pagamento va nella categoria scelta.</p><div class="form" style="grid-template-columns:1fr"><div><label for="rek">Parola nel nome esercente</label><input id="rek" autocomplete="off" value="${esc(r[0].trim())}"></div><div><label for="rec">Categoria</label><select id="rec">${catOpts(r[1],true)}</select></div></div><p class="note" id="rem"></p><div class="acts" style="margin-top:12px"><button value="x" type="button" id="rex">Annulla</button><button type="button" class="pri" id="res">Salva</button></div>`;
+    $('rex').onclick=()=>$('dlg').close();$('res').onclick=()=>{const k=$('rek').value.trim().toLowerCase();if(k.length<2){$('rem').textContent='Scrivi almeno 2 lettere.';return}const pad=r[0].endsWith(' ')&&!k.endsWith(' ')?k+' ':k;const rs=rules().slice();rs.splice(i,1);cfg.regole=[[pad,$('rec').value],...rs.filter(x=>x[0]!==pad)];saveCfg();$('dlg').close();render();toast('Regola salvata.')};
+    $('dlg').returnValue='';$('dlg').showModal()});
   $('v-impostazioni').querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{cfg.regole.splice(+b.dataset.rd,1);saveCfg();render()});
   $('bcp').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify({cfg,items:items(),coda:queue,storico:hist,cestino:trash}));toast('Backup copiato: incollalo dove ti serve.')}catch{const t=JSON.stringify({cfg,items:items(),coda:queue,storico:hist,cestino:trash});$('dform').innerHTML='<h2>Copia il backup</h2><p class="note">La copia automatica non è permessa qui: tieni premuto nel riquadro, scegli «Seleziona tutto» e poi «Copia».</p><textarea id="bcpt" readonly style="min-height:200px"></textarea><div class="acts" style="margin-top:10px"><button value="x">Chiudi</button></div>';$('bcpt').value=t;$('dlg').showModal();$('bcpt').select()}};
   $('bj').onclick=()=>dl('forziere-backup-'+TODAY+'.json',JSON.stringify({cfg,items:items(),coda:queue,storico:hist,cestino:trash}),'application/json');
