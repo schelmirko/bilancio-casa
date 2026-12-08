@@ -309,6 +309,7 @@ function renderTop(R){
     return `<div class="card"><div class="bud"><div><a href="#mese" data-allm="prelievo" style="font-size:20px;color:inherit;display:inline-flex;align-items:center;gap:10px">${ic('prelievo')}Contanti ›</a><span class="num" style="font-size:20px">in tasca ${eur0(st.tasca)}</span></div>
      <div class="note">${st.Pm||st.Sm||st.Rm||st.Cm?'questo mese:'+(st.Cm?' ricevuti <b>'+eur(st.Cm)+'</b> ·':'')+(st.Pm?' prelevati <b>'+eur(st.Pm)+'</b> ·':'')+' spesi <b>'+eur(st.Sm)+'</b>'+(st.Rm?' · versati sul conto <b>'+eur(st.Rm)+'</b>':''):'Nessun movimento di contanti questo mese.'}${st.daVers?' · previsto da versare <b>'+eur(st.daVers)+'</b>':''}</div></div>
      <div class="acts" style="justify-content:stretch;margin-bottom:8px;flex-wrap:wrap"><button type="button" class="pri" data-pre="add" style="flex:1">+ Prelievo</button><button type="button" class="pri" data-pre="ric" style="flex:1">+ Ricevuti</button>${st.tasca>0?'<button type="button" data-pre="rv" style="flex:1 1 100%">Versa sul conto</button>':''}</div>
+     <div class="acts" style="justify-content:stretch;margin-bottom:8px"><button type="button" data-scx="uo" style="flex:1">⇄ Dai al Forziere</button><button type="button" data-scx="ric" style="flex:1">⇄ Ricevi dal Forziere</button></div>
      ${rec.length?`<ul class="up">${rec.slice(0,4).map(i=>`<li data-ed="${esc(i.id)}" style="cursor:pointer"><span>${esc(i.g?dd(i):'')}</span><span>${esc(i.d||CN[i.c])}${i.pre?' <small class="note">('+esc(CN[i.c])+')</small>':''}</span><span class="num">${i.c==='prelievo'&&!i.rv&&!i.uo?'+':'−'}${eur(i.a)}</span></li>`).join('')}</ul>${rec.length>4?`<button type="button" class="sm" data-allm="prelievo" style="margin-top:6px">Vedi tutti (${rec.length}) nel Mese ›</button>`:''}`:''}</div>`};
   const antCard=()=>{const op=antOpen();if(!op.length)return'';const tot=op.reduce((t,i)=>t+i.a,0);
     return `<div class="card"><div class="bud"><div><a href="#mese" data-allm="anticipo" style="font-size:20px;color:inherit;display:inline-flex;align-items:center;gap:10px">${ic('anticipo')}Anticipi da restituire ›</a><span class="num" style="font-size:20px">${eur0(tot)}</span></div><div class="note">Spese anticipate per altri: non contano nel budget né nelle previsioni.</div></div>
@@ -330,7 +331,7 @@ function renderTop(R){
   $('glance').querySelectorAll('[data-qa]').forEach(b=>b.onclick=()=>quickAdd(b.dataset.qa));
   $('nperm')&&($('nperm').onclick=()=>Notification.requestPermission().then(()=>{notifScad(true);render()}));
   $('glance').querySelectorAll('[data-ab]').forEach(b=>b.onclick=()=>{const [h,id]=b.dataset.ab.split('|');antBack(id,h)});
-  $('glance').querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>preAdd(b.dataset.pre,c.m));
+  $('glance').querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>preAdd(b.dataset.pre,c.m));$('glance').querySelectorAll('[data-scx]').forEach(b=>b.onclick=()=>scxAdd(b.dataset.scx,c.m));
   $('glance').querySelectorAll('[data-cash]').forEach(b=>b.onclick=()=>{const k=b.dataset.cash,ob=items().find(i=>i.c==='contanti'&&i.p&&i.m===c.m);if(k==='obj'){if(ob)editDialog(ob,false);return}cashAdd(k,c.m)});
   $('glance').querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{const k=b.dataset.bg,it=items().find(i=>i.p&&i.c===k&&i.m===c.m);if(it)editDialog(it,false);else quickAdd(k,c.m===CUR?TODAY:c.m+'-01',true)});
   $('glance').querySelectorAll('[data-allm]').forEach(b=>b.onclick=e=>{e.preventDefault();mFilt=b.dataset.allm;sel=c.m;go('mese');scrollTo(0,0)});
@@ -752,6 +753,28 @@ function preState(m){let P=0,R=0,S=0,C=0,U=0,Pm=0,Rm=0,Sm=0,Cm=0,Um=0,F=0;const 
   return{tasca:Math.max(0,Math.round((P+C-R-S-U)*100)/100),Pm,Rm,Sm:Sm+Um,Cm,its,daVers:Math.round(F*100)/100}}
 function antOpen(){const its=items(),done=new Set(its.filter(i=>i.c==='anticipo'&&i.rf).map(i=>i.ref));return its.filter(i=>i.c==='anticipo'&&!i.rf&&!i.p&&!done.has(i.id)).sort((a,b)=>(a.g||a.m).localeCompare(b.g||b.m))}
 function antBack(id,how){const a=items().find(i=>i.id===id);if(!a)return;const g=TODAY;putItem({id:uid(),m:g.slice(0,7),c:'anticipo',a:a.a,d:'Restituito: '+(a.d||'anticipo'),g,rf:how,ref:a.id});toast('Anticipo restituito '+(how==='cash'?'in contanti':'sul conto')+': '+eur(a.a));render()}
+/* Scambio contanti tra Scrigno e Forziere: l'altra app riceve il movimento speculare in 'scambi/in' */
+const SCX={nome:'Il Forziere',al:'al Forziere',dal:'dal Forziere',url:'cp-url',key:'cp-key',me:'scrigno'};
+function scxOther(){const u=localStorage.getItem(SCX.url),k=localStorage.getItem(SCX.key);return u&&k?{u,k}:null}
+async function scxMirror(it){const o=scxOther();if(!o)throw new Error('altra app non collegata');
+  const r=await fetch(o.u+'?op=load&k='+encodeURIComponent(o.k),{cache:'no-store'});const j=await r.json();if(!j.ok)throw new Error(j.err||'errore');
+  const doc=(j.dati||{})['scambi/in']||{items:[]};const arr=Array.isArray(doc.items)?doc.items:[];
+  if(!arr.some(e=>e.sid===it.sid))arr.push({sid:it.sid,m:it.m,g:it.g,a:it.a,da:SCX.me,dir:it.uo?'ric':'uo',d:it.nt||''});
+  const w=await fetch(o.u,{method:'POST',body:JSON.stringify({k:o.k,op:'set',path:'scambi/in',data:{items:arr}})});const jw=await w.json();if(!jw.ok)throw new Error(jw.err||'salvataggio rifiutato')}
+async function scxRetry(){for(const it of items().filter(i=>i.sc&&i.scp)){try{await scxMirror(it);delete it.scp;saveYear(it.m.slice(0,4))}catch(e){}}}
+function scxImport(){const arr=docs['scambi/in']?.items;if(!Array.isArray(arr)||!arr.length)return;let n=0;
+  for(const e of arr){if(!e||!e.sid||items().some(i=>i.sid===e.sid))continue;const ric=e.dir==='ric';
+    const it={id:uid(),m:e.m,c:'prelievo',a:e.a,d:(ric?'Contanti ricevuti '+SCX.dal:'Contanti dati '+SCX.al)+(e.d?' · '+e.d:''),g:e.g,sc:1,sid:e.sid};if(e.d)it.nt=e.d;if(ric)it.ric=1;else it.uo=1;putItem(it);n++}
+  put('scambi/in',{items:[]});if(n){toast(n===1?'Arrivato un passaggio di contanti dall\'altra app':'Arrivati '+n+' passaggi di contanti dall\'altra app');render()}}
+function scxAdd(dir,m){const {tasca}=preState(m),dai=dir==='uo';
+  $('dform').innerHTML=`<h2 tabindex="-1" autofocus>${dai?'Contanti dati '+SCX.al:'Contanti ricevuti '+SCX.dal}</h2><p class="note">${dai?'Escono dai contanti in tasca qui e':'Entrano nei contanti in tasca qui e'} compaiono da soli ${SCX.al==='al Forziere'?'nel Forziere':'nello Scrigno'}, ${dai?'come contanti ricevuti':'come contanti dati'}. Il conto non cambia.${scxOther()?'':' <b>'+SCX.nome+' non è ancora collegato su questo dispositivo: il passaggio arriverà quando lo apri e lo colleghi.</b>'}</p>
+   <label for="xa">Importo €</label><input id="xa" inputmode="decimal" placeholder="0,00" autocomplete="off" value="${dai&&tasca?String(tasca).replace('.',','):''}">
+   <div class="form" style="margin-top:12px"><div style="grid-column:1/-1"><label for="xn">Nota</label><input id="xn" placeholder="facoltativa"></div><div><label for="xg">Data</label><input id="xg" type="date" value="${m===CUR?TODAY:m+'-01'}"></div></div>
+   <div class="acts" style="margin-top:14px;flex-direction:row-reverse;justify-content:flex-start"><button class="pri" value="ok">Salva</button><button value="x">Annulla</button></div>`;
+  $('dlg').returnValue='';$('dlg').showModal();
+  $('dlg').onclose=async()=>{if($('dlg').returnValue!=='ok')return;const a=num($('xa').value);if(!(a>0))return;const g=$('xg').value||TODAY,n=$('xn').value.trim();
+    const it={id:uid(),m:g.slice(0,7),c:'prelievo',a:Math.round(a*100)/100,d:(dai?'Contanti dati '+SCX.al:'Contanti ricevuti '+SCX.dal)+(n?' · '+n:''),g,sc:1,sid:'x'+uid(),scp:1};if(n)it.nt=n;if(dai)it.uo=1;else it.ric=1;
+    putItem(it);render();try{await scxMirror(it);delete it.scp;saveYear(it.m.slice(0,4));toast('Salvato qui e '+(SCX.al==='al Forziere'?'nel Forziere':'nello Scrigno')+': '+eur(it.a))}catch(e){toast('Salvato qui. '+(scxOther()?'L\'altra app non risponde: riprovo alla prossima apertura.':SCX.nome+' non è collegato su questo dispositivo: riprovo alla prossima apertura.'))}}}
 function preAdd(kind,m){const {tasca}=preState(m);
   $('dform').innerHTML=`<h2 tabindex="-1" autofocus>${kind==='rv'?'Versamento di contanti sul conto':kind==='ric'?'Contanti ricevuti':'Prelievo di contanti'}</h2><p class="note">${kind==='rv'?'Contanti che metti sul conto: il saldo risale.':kind==='ric'?'Contanti che ti arrivano (non dal conto): il conto non cambia finché non li versi.':'Il conto scende ora.'} Le spese pagate in contanti contano nel budget ma non scalano il conto.</p>
    <label for="pa">Importo €</label><input id="pa" inputmode="decimal" placeholder="0,00" autocomplete="off" value="${kind==='rv'&&tasca?String(tasca).replace('.',','):''}">
@@ -860,7 +883,7 @@ let refreshing=false,fresh=false,autoDone=false,hiddenAt=0;
 /* finché i dati non sono aggiornati dal foglio blocco i tocchi: così non si salva mai sopra dati vecchi (es. un movimento aggiunto da un altro telefono) */
 function syncOv(on){let o=$('syncov');if(!o){o=document.createElement('div');o.id='syncov';o.innerHTML='<span>⟳ Aggiorno i dati dal foglio…</span>';document.body.appendChild(o)}o.style.display=on?'flex':'none'}
 async function refresh(force,block){if(refreshing||pending>0||(!force&&$('dlg').open))return;refreshing=true;if(block&&loaded)syncOv(true);
-  try{if(Object.keys(dirty).length)await flushDirty();const j=await apiGet();if(pending>0)return;docs={...(j.dati||{}),...dirty};notifRows=j.notifiche||[];saveCache();applyDocs();fresh=true;if(cfg&&!cfg.cash2)migrCash();if(cfg&&!cfg.cash3)migrCash3();boot();if(cfg&&!autoDone){autoDone=true;setTimeout(autoFissi,300)}if(!force)syncSheet(false);if(!loaded&&!cfg)return}
+  try{if(Object.keys(dirty).length)await flushDirty();const j=await apiGet();if(pending>0)return;docs={...(j.dati||{}),...dirty};notifRows=j.notifiche||[];saveCache();applyDocs();fresh=true;if(cfg){scxImport();scxRetry()}if(cfg&&!cfg.cash2)migrCash();if(cfg&&!cfg.cash3)migrCash3();boot();if(cfg&&!autoDone){autoDone=true;setTimeout(autoFissi,300)}if(!force)syncSheet(false);if(!loaded&&!cfg)return}
   catch(e){if(!loaded)$('status').innerHTML='<p class="msg">Non riesco a raggiungere il foglio Google ('+esc(e.message||e)+'). Controlla la connessione; se il problema resta, in Impostazioni puoi cambiare collegamento.</p>';else if(block)toast('Foglio non raggiungibile: vedi i dati dell\'ultima apertura. Quello che inserisci resta sul telefono e lo invio appena possibile.')}
   finally{refreshing=false;syncOv(false)}}
 function showSetup(msg){$('home').hidden=true;$('status').innerHTML=`<div class="card" style="max-width:560px"><h2>Collega il tuo foglio Google</h2>
