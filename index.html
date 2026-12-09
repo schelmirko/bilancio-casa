@@ -623,6 +623,7 @@ function renderNotifiche(){
     el.querySelector('select').onchange=e=>{const q=queue.find(x=>x.id===id);q.c=e.target.value;saveQueue()};
     el.querySelector('[data-qa]').onchange=e=>{const q=queue.find(x=>x.id===id),v=num(e.target.value);if(q&&v>0){q.a=Math.round(v*100)/100;saveQueue()}};
     el.querySelector('[data-a=ok]').onclick=()=>{confirmQ(id);saveQueue();render()};
+    el.querySelector('[data-a=split]').onclick=()=>qSplit(id);
     el.querySelector('[data-a=rate]').onclick=()=>{const q=queue.find(x=>x.id===id);if(!q)return;const mt=(q.merch||'').toLowerCase();rpNew({d:q.merch||'',via:/paypal/.test(mt)?'PayPal':/amazon|amzn/.test(mt)?'Amazon':'Altro',a:q.a,g:q.g,qid:id})};
     el.querySelector('[data-a=no]').onclick=()=>{const i=queue.findIndex(x=>x.id===id),[q]=queue.splice(i,1);saveQueue();trash=[{...q,tipo:'notifica',del:TODAY},...trash].slice(0,100);saveTrash();toast('Scartato (lo trovi nel Cestino)',()=>{queue.splice(i,0,q);trash=trash.filter(x=>x.id!==q.id);saveQueue();saveTrash()});render()}})}
 function renderCestino(){const mov=trash.filter(t=>t.tipo!=='notifica'),not=trash.filter(t=>t.tipo==='notifica');const dd=d=>esc(String(d||'').split('-').reverse().join('/'));
@@ -646,11 +647,35 @@ function qCard(q){return `<div class="q${!q.c||q.dup?' dub':''}" data-q="${esc(q
  <div class="note">${q.np||q.inc?'<i>'+esc(q.raw||'')+'</i><br>':''}${q.inc?'<b>Entrata</b> · ':''}${esc(q.g.split('-').reverse().join('/'))}${q.k?' · proposta da regola «'+esc(q.k.trim())+'»':' · esercente nuovo: scegli tu'}${q.dup?' · <span class="flag">possibile doppione</span>':''}${(()=>{const mp=q.c&&(q.c==='abbonamenti'&&subMatch(q.m,q.merch,q.a)||matchPrev(q.m,q.c,q.a,q.merch));return mp?'<br>Confermando sostituisce la previsione «'+esc(mp.d)+'» da '+eur(mp.a):''})()}</div>
  <div class="form" style="margin-top:8px"><div><label>Categoria</label><select>${'<option value="">Scegli…</option>'+catOpts(q.c,!q.inc)}</select></div><div><label>Importo €</label><input data-qa inputmode="decimal" placeholder="0,00" value="${q.a?String(q.a).replace('.',','):''}"></div>
  <label class="chk"><input type="checkbox" data-r${q.k?'':' checked'}> Ricorda per questo esercente</label>
- <div class="acts"><button type="button" class="sm" data-a="no">Scarta</button><button type="button" class="sm" data-a="rate">È la prima rata…</button><button type="button" class="sm pri" data-a="ok">Conferma</button></div></div></div>`}
+ <div class="acts"><button type="button" class="sm" data-a="no">Scarta</button><button type="button" class="sm" data-a="split">Dividi…</button><button type="button" class="sm" data-a="rate">È la prima rata…</button><button type="button" class="sm pri" data-a="ok">Conferma</button></div></div></div>`}
 function prevCands(m,c){return BUD.has(c)||c==='contanti'?[]:items().filter(i=>i.p&&i.m===m&&i.c===c)}
 function matchPrev(m,c,a,text){const cand=prevCands(m,c);if(!cand.length)return null;const t=String(text||'').toLowerCase();
   const byText=cand.find(i=>(i.d||'').toLowerCase().split(/[^a-zà-ù0-9]+/).some(w=>w.length>=3&&!['abbonamento','previsione','stima','luce','conto','versamento','comune'].includes(w)&&t.includes(w)));
   if(byText)return byText;const byAmt=cand.find(i=>Math.abs(i.a-a)<.01);if(byAmt)return byAmt;return cand.length===1?cand[0]:null}
+/* Dividi un pagamento arrivato dalle notifiche (Mirko 9/12): più categorie, una parte come anticipo da restituire, una parte pagata in contanti.
+   Le parti "dal conto" devono fare l'importo della notifica; le parti in contanti si aggiungono (escono dalla tasca). */
+function qSplit(id){const q=queue.find(x=>x.id===id);if(!q)return;const el=document.querySelector(`.q[data-q="${CSS.escape(id)}"]`);
+  if(el){const v=num(el.querySelector('[data-qa]').value);if(v>0)q.a=Math.round(v*100)/100;q.c=el.querySelector('select').value||q.c}
+  const A=q.a||0;const row=(a,c)=>`<div class="spr" style="display:grid;grid-template-columns:1fr 1.6fr;gap:6px 8px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.12)">
+    <div><label>Importo €</label><input data-sa inputmode="decimal" placeholder="0,00" value="${a?String(a).replace('.',','):''}"></div>
+    <div><label>Categoria</label><select data-sc><option value="">Scegli…</option>${catOpts(c,true)}</select></div>
+    <div data-stw style="grid-column:1/-1"${TIPI[c]?'':' hidden'}><label>Tipo di spesa</label><select data-st>${extOpts(c,extLast(c,q.merch))}</select></div>
+    <label class="chk" style="grid-column:1/-1"><input type="checkbox" data-sk> Pagata in contanti (non è nella notifica, esce dai contanti in tasca)</label></div>`;
+  $('dform').innerHTML=`<h2 tabindex="-1" autofocus>Dividi il pagamento</h2><p class="note">${esc(q.merch||'Esercente non letto')} · ${esc((q.g||'').split('-').reverse().join('/'))} · notifica ${eur(A)}. Per un anticipo da restituire scegli la categoria «${esc(CN.anticipo)}».</p>
+   <div id="sprs">${row(A,q.c)}${row(0,'')}</div><button type="button" class="sm" id="spadd" style="margin-top:8px">+ Aggiungi una parte</button>
+   <p class="note" id="spm" style="margin-top:10px"></p>
+   <div class="acts" style="margin-top:14px;flex-direction:row-reverse;justify-content:flex-start"><button class="pri" value="ok">Salva le parti</button><button value="x">Annulla</button></div>`;
+  const parts=()=>[...document.querySelectorAll('#sprs .spr')].map(r=>({a:Math.round(num(r.querySelector('[data-sa]').value)*100)/100,c:r.querySelector('[data-sc]').value,st:r.querySelector('[data-st]').value,k:r.querySelector('[data-sk]').checked})).filter(p=>p.a>0);
+  const chk=()=>{const P=parts(),co=P.filter(p=>!p.k).reduce((t,p)=>t+p.a,0),ca=P.filter(p=>p.k).reduce((t,p)=>t+p.a,0),d=Math.round((A-co)*100)/100;
+    $('spm').innerHTML=`Dal conto <b>${eur(co)}</b> su ${eur(A)}${Math.abs(d)<.005?' ✓':d>0?` · mancano <b class="neg">${eur(d)}</b>`:` · <b class="neg">${eur(-d)} in più</b>`}${ca?` · in contanti <b>${eur(ca)}</b>`:''}${P.some(p=>!p.c)?' · scegli la categoria di ogni parte':''}`;return Math.abs(d)<.005&&P.length&&!P.some(p=>!p.c)};
+  const wire=()=>document.querySelectorAll('#sprs .spr').forEach(r=>{const s=r.querySelector('[data-sc]');s.onchange=()=>{const c=s.value;r.querySelector('[data-stw]').hidden=!TIPI[c];r.querySelector('[data-st]').innerHTML=extOpts(c,extLast(c,q.merch));const k=r.querySelector('[data-sk]');if(c==='anticipo'){k.checked=false;k.disabled=true}else k.disabled=false;chk()}});
+  $('spadd').onclick=()=>{$('sprs').insertAdjacentHTML('beforeend',row(0,''));wire();chk()};wire();$('dform').oninput=chk;chk();
+  $('dform').onsubmit=e=>{if(e.submitter?.value==='ok'&&!chk()){e.preventDefault();$('spm').insertAdjacentHTML('beforeend','<br><b class="neg">Le parti dal conto devono fare esattamente l\'importo della notifica.</b>')}};
+  $('dlg').returnValue='';$('dlg').showModal();
+  $('dlg').onclose=()=>{$('dform').onsubmit=null;$('dform').oninput=null;if($('dlg').returnValue!=='ok')return;const P=parts();const i=queue.findIndex(x=>x.id===id);if(i<0)return;
+    const made=[];for(const p of P){const mp=p.c!=='anticipo'&&!p.k?matchPrev(q.m,p.c,p.a,q.merch):null;if(mp)removeItem(mp.id);
+      const it={id:uid(),m:q.m,c:p.c,a:p.a,d:mp?mp.d:(q.merch||''),g:q.g};if(p.st&&TIPI[p.c]?.[p.st])it.st=p.st;if(p.k)it.pre=1;putItem(it);made.push(it)}
+    queue.splice(i,1);saveQueue();toast('Pagamento diviso in '+made.length+' parti',()=>{made.forEach(it=>removeItem(it.id));queue.splice(i,0,q);saveQueue();render()});render()}}
 function confirmQ(id,bulk){const i=queue.findIndex(x=>x.id===id);if(i<0)return;const q=queue[i],el=document.querySelector(`.q[data-q="${CSS.escape(id)}"]`);
   if(el){q.c=el.querySelector('select').value||q.c;const v=num(el.querySelector('[data-qa]').value);if(v>0)q.a=Math.round(v*100)/100}if(!q.c){if(!bulk)toast('Scegli prima la categoria');return}if(!(q.a>0)){if(!bulk)toast('Scrivi prima l\'importo');return}
   if(el?.querySelector('[data-r]').checked&&q.merch){const key=q.merch.toLowerCase().replace(/\d.*$/,'').trim().split(' ').slice(0,2).join(' ');
