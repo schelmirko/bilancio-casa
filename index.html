@@ -225,7 +225,7 @@ const $=id=>document.getElementById(id);
 /* icone originali in "slot" con bordo per rarità: comune (grigio), non comune (verde), raro (blu), epico (viola), leggendario (arancio) */
 const ICO={versamento:['🪙','u'],aggiuntivo:['💎','u'],contanti:['💰','u'],prelievo:['💰','u'],anticipo:['🤝','c'],affitto:['🏰','c'],tari:['🗑️','c'],utenze:['⚡','c'],spesa:['🍖','r'],extra:['🧶','r'],abbonamenti:['📜','c'],tv:['📡','c'],telecamere:['📹','c'],musica:['🎵','c'],altro:['🎒','c'],rate:['⛓️','c'],carta:['🔑','c'],ferie:['🗺️','l'],condominio:['🏘️','c'],regali:['🎁','e']};
 /* tipi di spesa Auction House (extra): campo st sul movimento (richiesta di Mirko 9/12) */
-const EXT={bar:['☕','Bar e ristoranti'],casa:['🛋️','Articoli per la casa'],servizi:['🛠️','Servizi'],abbigliamento:['👕','Abbigliamento'],svago:['🎭','Svago e tempo libero'],varie:['📦','Spese varie']};
+const EXT={bar:['☕','Bar e ristoranti'],casa:['🛋️','Articoli per la casa'],servizi:['🛠️','Servizi'],digitali:['💻','Servizi digitali'],abbigliamento:['👕','Abbigliamento'],svago:['🎭','Svago e tempo libero'],varie:['📦','Spese varie']};
 const SPT={supermercato:['🛒','Supermercato'],alimentari:['🧀','Alimentari'],gastronomia:['🍝','Gastronomia'],pasticceria:['🍰','Pasticceria'],panificio:['🥖','Panificio'],fruttivendolo:['🍎','Fruttivendolo'],macelleria:['🥩','Macelleria'],varia:['🧺','Spesa varia']};
 const TIPI={extra:EXT,spesa:SPT};const tipo=it=>it&&TIPI[it.c]?.[it.st];
 const icI=it=>tipo(it)?`<span class="ico q-r" aria-hidden="true">${tipo(it)[0]}</span>`:ic(it.c);
