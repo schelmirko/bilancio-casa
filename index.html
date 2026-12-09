@@ -777,8 +777,8 @@ function rischiHtml(R){const L=rischi(R);if(!L.length)return'';const S=soglia(),
 function cashMonth(m){return items().some(i=>i.c==='contanti'&&i.p&&i.m===m)}
 function cashState(m){const its=items().filter(i=>i.m===m&&(i.c==='contanti'||i.cash&&!i.p)),sum=f=>its.filter(f).reduce((s,i)=>s+i.a,0);
   const P=sum(i=>i.c==='contanti'&&i.p),U=sum(i=>!i.p&&(i.uso||i.cash)),D=sum(i=>i.c==='contanti'&&!i.p&&!i.uso);return{P,U,D,left:Math.max(0,Math.round((P-U-D)*100)/100),its}}
-/* contanti previsti a fine mese m: movimenti reali fino a m + previsti dal mese corrente in poi (prelievi, ricevuti, versati, spese in contanti) */
-function tascaFine(m){let t=0;for(const i of items()){if(i.m>m||!(i.c==='prelievo'||i.pre||(i.c==='anticipo'&&i.rf==='cash')))continue;if(i.p&&i.m<CUR)continue;if(i.c==='anticipo')t+=i.a;else if(i.c!=='prelievo')t-=i.a;else if(i.rv||i.uo)t-=i.a;else t+=i.a}return Math.max(0,Math.round(t*100)/100)}
+/* contanti a fine mese m: solo movimenti reali fino a m */
+function tascaFine(m){let t=0;for(const i of items()){if(i.m>m||!(i.c==='prelievo'||i.pre||(i.c==='anticipo'&&i.rf==='cash')))continue;if(i.p)continue;/* previsti esclusi: i contanti ricevuti previsti di ogni mese finiscono sul conto, non si accumulano in tasca */if(i.c==='anticipo')t+=i.a;else if(i.c!=='prelievo')t-=i.a;else if(i.rv||i.uo)t-=i.a;else t+=i.a}return Math.max(0,Math.round(t*100)/100)}
 function preState(m){let P=0,R=0,S=0,C=0,U=0,Pm=0,Rm=0,Sm=0,Cm=0,Um=0,F=0;const its=[];for(const i of items()){if(i.m>m||!(i.c==='prelievo'||i.pre||(i.c==='anticipo'&&i.rf==='cash')))continue;const cur=i.m===m;
     if(i.p){if(cur&&i.rv)F+=i.a;continue}
     if(i.c==='anticipo'){C+=i.a;if(cur)Cm+=i.a}else if(i.c!=='prelievo'){S+=i.a;if(cur)Sm+=i.a}else if(i.rv){R+=i.a;if(cur)Rm+=i.a}else if(i.ric){C+=i.a;if(cur)Cm+=i.a}else if(i.uo){U+=i.a;if(cur)Um+=i.a}else{P+=i.a;if(cur)Pm+=i.a}if(cur)its.push(i)}
