@@ -638,7 +638,7 @@ function rowsToPs(rows){let ps=[];for(const row of rows){const ts=String(row[0]|
     const inc=/accredit|ricarica|ricevuto|rimborso/i.test(txt),got=parseText(txt,g);if(inc)got.forEach(x=>x.inc=1);if(!got.length&&txt.trim())got.push({id:uid(),g,m:g.slice(0,7),a:0,merch:txt.replace(/\s+/g,' ').trim().slice(0,60),raw:txt.replace(/\s+/g,' ').slice(0,300),np:1});ps=ps.concat(got)}return ps}
 /* rilegge le notifiche già arrivate da una data: quelle che non risultano registrate tornano da confermare */
 function rereadNotif(from){const ps=rowsToPs(notifRows).filter(p=>p.g>=from);let n=0;
-  for(const p of ps){if(isDup(p)||trash.some(t=>t.tipo==='notifica'&&t.g===p.g&&Math.abs(t.a-p.a)<.005&&t.merch===p.merch))continue;const gs=guess(p.merch);p.c=items().some(i=>i.rp&&i.p&&i.m===p.m&&Math.abs(i.a-p.a)<.01)?'rate':gs?.c||'';p.k=gs?.k||'';p.dup=false;queue.push(p);n++}
+  for(const p of ps){if(isDup(p))continue;{const k=trash.findIndex(t=>t.tipo==='notifica'&&t.g===p.g&&Math.abs(t.a-p.a)<.005&&t.merch===p.merch);if(k>=0){trash.splice(k,1);saveTrash()}}/* anche le notifiche scartate tornano da confermare (Mirko 10/12) */const gs=guess(p.merch);p.c=items().some(i=>i.rp&&i.p&&i.m===p.m&&Math.abs(i.a-p.a)<.01)?'rate':gs?.c||'';p.k=gs?.k||'';p.dup=false;queue.push(p);n++}
   saveQueue();return{n,tot:ps.length}}
 let syncMsg='',syncing=false;
 async function syncSheet(manual){if(syncing||!cfg)return;syncing=true;const set=t=>{syncMsg=t;const el=$('syncmsg');if(el)el.textContent=t};
