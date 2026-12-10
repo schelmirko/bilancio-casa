@@ -706,14 +706,14 @@ function qSplit(id){const q=queue.find(x=>x.id===id);if(!q)return;const el=docum
     <div data-stw style="grid-column:1/-1"${TIPI[c]?'':' hidden'}><label>Tipo di spesa</label><select data-st>${extOpts(c,extLast(c,q.merch))}</select></div>
     <label class="chk" style="grid-column:1/-1"><input type="checkbox" data-sk> Pagata in contanti (non è nella notifica, esce dai contanti in tasca)</label></div>`;
   $('dform').innerHTML=`<h2 tabindex="-1" autofocus>Dividi il pagamento</h2><p class="note">${esc(q.merch||'Esercente non letto')} · ${esc((q.g||'').split('-').reverse().join('/'))} · notifica ${eur(A)}. Per un anticipo da restituire scegli la categoria «${esc(CN.anticipo)}».</p>
-   <div id="sprs">${row(A,q.c)}${row(0,'')}</div><button type="button" class="sm" id="spadd" style="margin-top:8px">+ Aggiungi una parte</button>
+   <div id="sprs">${row(A,q.c)}${row(0,'')}</div><button type="button" class="sm" id="qspadd" style="margin-top:8px">+ Aggiungi una parte</button>
    <p class="note" id="spm" style="margin-top:10px"></p>
    <div class="acts" style="margin-top:14px;flex-direction:row-reverse;justify-content:flex-start"><button class="pri" value="ok">Salva le parti</button><button value="x">Annulla</button></div>`;
   const parts=()=>[...document.querySelectorAll('#sprs .spr')].map(r=>({a:Math.round(num(r.querySelector('[data-sa]').value)*100)/100,c:r.querySelector('[data-sc]').value,st:r.querySelector('[data-st]').value,k:r.querySelector('[data-sk]').checked})).filter(p=>p.a>0);
   const chk=()=>{const P=parts(),co=P.filter(p=>!p.k).reduce((t,p)=>t+p.a,0),ca=P.filter(p=>p.k).reduce((t,p)=>t+p.a,0),d=Math.round((A-co)*100)/100;
     $('spm').innerHTML=`Dal conto <b>${eur(co)}</b> su ${eur(A)}${Math.abs(d)<.005?' ✓':d>0?` · mancano <b class="neg">${eur(d)}</b>`:` · <b class="neg">${eur(-d)} in più</b>`}${ca?` · in contanti <b>${eur(ca)}</b>`:''}${P.some(p=>!p.c)?' · scegli la categoria di ogni parte':''}`;return Math.abs(d)<.005&&P.length&&!P.some(p=>!p.c)};
   const wire=()=>document.querySelectorAll('#sprs .spr').forEach(r=>{const s=r.querySelector('[data-sc]');s.onchange=()=>{const c=s.value;r.querySelector('[data-stw]').hidden=!TIPI[c];r.querySelector('[data-st]').innerHTML=extOpts(c,extLast(c,q.merch));const k=r.querySelector('[data-sk]');if(c==='anticipo'){k.checked=false;k.disabled=true}else k.disabled=false;chk()}});
-  $('spadd').onclick=()=>{$('sprs').insertAdjacentHTML('beforeend',row(0,''));wire();chk()};wire();$('dform').oninput=chk;chk();
+  $('qspadd').onclick=()=>{$('sprs').insertAdjacentHTML('beforeend',row(0,''));wire();chk()};wire();$('dform').oninput=chk;chk();
   $('dform').onsubmit=e=>{if(e.submitter?.value==='ok'&&!chk()){e.preventDefault();$('spm').insertAdjacentHTML('beforeend','<br><b class="neg">Le parti dal conto devono fare esattamente l\'importo della notifica.</b>')}};
   $('dlg').returnValue='';$('dlg').showModal();
   $('dlg').onclose=()=>{$('dform').onsubmit=null;$('dform').oninput=null;if($('dlg').returnValue!=='ok')return;const P=parts();const i=queue.findIndex(x=>x.id===id);if(i<0)return;
@@ -763,6 +763,12 @@ function renderImpost(){
      const L=Object.values(G).sort((a,b)=>CATS.findIndex(x=>x[0]===a.c)-CATS.findIndex(x=>x[0]===b.c)||a.d.localeCompare(b.d));
      return L.length?`<form id="caf" class="form"><div style="grid-column:1/-1"><label for="cav">Voce</label><select id="cav">${L.map(g=>`<option value="${esc(g.k)}" data-a="${g.a}">${esc(g.d)} · ${esc(CN[g.c])} (${g.n} mesi, ora ${eur(g.a)})</option>`).join('')}</select></div>
      <div><label for="caa">Nuovo importo €</label><input id="caa" inputmode="decimal"></div><div><label for="cam">Dal mese</label><input id="cam" type="month" value="${CUR}"></div><button class="pri" type="submit">Cambia</button></form><p class="note" id="cam2"></p>`:'<p class="note">Nessuna voce prevista da oggi in avanti.</p>'})()}</div>
+   <div class="card" style="margin-top:20px"><h2>Elimina una voce ricorrente</h2>
+   <p class="note" style="margin-top:0">Elimina tutte le previsioni di una voce (stessa categoria e stesso nome) dal mese scelto fino alla fine. I movimenti già confermati non vengono toccati.</p>
+   ${(()=>{const G={};for(const i of items()){if(!i.p)continue;const d=(i.d||CN[i.c]).trim(),k=i.c+'|'+d.toLowerCase();const g=(G[k]??={k,c:i.c,d,n:0,a:i.a,m:i.m,z:i.m});g.n++;if(i.m<g.m){g.m=i.m;g.a=i.a}if(i.m>g.z)g.z=i.m}
+     const L=Object.values(G).sort((a,b)=>CATS.findIndex(x=>x[0]===a.c)-CATS.findIndex(x=>x[0]===b.c)||a.d.localeCompare(b.d));
+     return L.length?`<form id="dlf" class="form"><div style="grid-column:1/-1"><label for="dlv">Voce</label><select id="dlv">${L.map(g=>`<option value="${esc(g.k)}">${esc(g.d)} · ${esc(CN[g.c]||g.c)} · ${eur(g.a)} (${g.n} previsioni, fino a ${esc(mLab(g.z))})</option>`).join('')}</select></div>
+     <div><label for="dlm">Dal mese</label><input id="dlm" type="month" value="${CUR}"></div><button class="pri" type="submit">Elimina</button></form><p class="note" id="dlm2"></p>`:'<p class="note">Nessuna voce prevista.</p>'})()}</div>
    <div class="card" style="margin-top:20px"><h2>Suddividi una voce ricorrente</h2>
    <p class="note" style="margin-top:0">Divide ogni previsione di una categoria (in tutti i mesi e tutti gli anni) in più voci con nome e importo fissi, per esempio un versamento per persona.</p>
    <form id="spf" class="form" style="grid-template-columns:1fr"><div><label for="spc">Categoria</label><select id="spc">${CATS.filter(c=>c[2]&&c[0]!=='contanti').map(c=>`<option value="${c[0]}">${c[1]}</option>`).join('')}${OUT.filter(c=>!BUD.has(c)&&c!=='etc').map(c=>`<option value="${c}">${CN[c]}</option>`).join('')}</select></div>
@@ -781,6 +787,10 @@ function renderImpost(){
       new Set(Object.keys(years)).forEach(y=>{if(y>cfg.meseFinale.slice(0,4)||y===b.slice(0,4))saveYear(y)})}
     Object.assign(cfg,{saldoIniziale:s,meseIniziale:a,meseFinale:b,saldoData:$('sdt').value||cfg.saldoData});saveCfg();toast('Impostazioni salvate');render()};
   $('shx').onclick=()=>{if(!confirm('Scollegare questo dispositivo dal foglio? I dati restano nel foglio.'))return;localStorage.removeItem(LS.url);localStorage.removeItem(LS.key);localStorage.removeItem(LS.cache);location.reload()};
+  if($('dlf'))$('dlf').onsubmit=e=>{e.preventDefault();const k=$('dlv').value,from=$('dlm').value||CUR;
+      const tg=items().filter(i=>i.p&&i.m>=from&&(i.c+'|'+(i.d||CN[i.c]).trim().toLowerCase())===k);if(!tg.length){$('dlm2').textContent='Nessuna previsione di questa voce da quel mese.';return}
+      if(!confirm('Eliminare '+tg.length+' previsioni di «'+(tg[0].d||CN[tg[0].c])+'» ('+eur(tg.reduce((s,i)=>s+i.a,0))+' in tutto)?'))return;const ids=new Set(tg.map(i=>i.id)),ys=new Set(tg.map(i=>i.m.slice(0,4)));ys.forEach(y=>{years[y]=(years[y]||[]).filter(i=>!ids.has(i.id));saveYear(y)});/* in blocco: un salvataggio per anno */
+      toast('Eliminate '+tg.length+' previsioni',()=>{tg.forEach(i=>(years[i.m.slice(0,4)]??=[]).push(i));ys.forEach(y=>saveYear(y));render()});render()};
   if($('caf')){const fill=()=>{const o=$('cav').selectedOptions[0];$('caa').value=String(+o.dataset.a).replace('.',',')};$('cav').onchange=fill;fill();
     $('caf').onsubmit=e=>{e.preventDefault();const k=$('cav').value,a=num($('caa').value),from=$('cam').value||CUR;if(!(a>0)){$('cam2').textContent='Inserisci un importo valido.';return}
       const tg=items().filter(i=>i.p&&i.m>=from&&(i.c+'|'+(i.d||CN[i.c]).trim().toLowerCase())===k);if(!tg.length){$('cam2').textContent='Nessuna previsione di questa voce da quel mese.';return}
