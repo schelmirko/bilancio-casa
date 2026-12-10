@@ -576,13 +576,17 @@ function bolApply(p){const isGas=p.bl==='gas',ok=i=>{const d=(i.d||'').toLowerCa
   const done=items().find(i=>i.bk===bk);if(done)return '';/* bolletta già applicata */
   const m=p.scad.slice(0,7),ms=[addM(m,-1),m,addM(m,1)],dist=i=>Math.abs(new Date((i.g||i.m+'-15')+'T12:00')-new Date(p.scad+'T12:00'));
   /* la previsione più vicina alla scadenza tra mese prima, stesso mese e mese dopo (es. gas pagato a inizio mese ma registrato a fine mese prima), non già aggiornata da un'altra bolletta */
-  const it=items().filter(i=>i.c==='utenze'&&i.p&&!i.bl&&Math.abs(i.a-BOLFEE)>.005&&ms.includes(i.m)&&ok(i)).sort((a,b)=>dist(a)-dist(b))[0];
-  if(!it)return null;const old=it.a;it.a=Math.round(p.a*100)/100;if(!it.g){const [y,mo]=it.m.split('-').map(Number);it.g=it.m+'-'+String(new Date(y,mo,0).getDate()).padStart(2,'0')}/* senza data: fine del mese della previsione (scelta di Mirko) */it.bl=1;it.bk=bk;
+  const it=bolCands(p).filter(ok)[0];
+  if(!it)return null;return bolOn(it,p)}
+/* applica la bolletta p alla previsione it: importo, data (fine mese se manca), bl/bk, e lega il suo 0,50 € dello stesso mese */
+function bolCands(p){const ms=[addM(p.m,-2),addM(p.m,-1),p.m,addM(p.m,1)],dist=i=>Math.abs(new Date((i.g||i.m+'-15')+'T12:00')-new Date((p.scad||p.g)+'T12:00')),re=p.bl==='gas'?/gas/:/luce|elettric|energia/;
+  return items().filter(i=>i.c==='utenze'&&i.p&&!i.bl&&Math.abs(i.a-BOLFEE)>.005&&ms.includes(i.m)).sort((a,b)=>(re.test((b.d||'').toLowerCase())-re.test((a.d||'').toLowerCase()))||dist(a)-dist(b))}
+function bolOn(it,p){const isGas=p.bl==='gas',bk=p.bl+'|'+p.scad+'|'+p.a;const old=it.a;it.a=Math.round(p.a*100)/100;if(!it.g){const [y,mo]=it.m.split('-').map(Number);it.g=it.m+'-'+String(new Date(y,mo,0).getDate()).padStart(2,'0')}/* senza data: fine del mese della previsione (scelta di Mirko) */it.bl=1;it.bk=bk;
   /* il suo 0,50 € dello stesso mese (non ancora legato a un'altra bolletta) si conferma nello stesso giorno */
   const fee=items().filter(i=>i.p&&!i.bl&&i.m===it.m&&Math.abs(i.a-BOLFEE)<.005&&i.id!==it.id).sort((a,b)=>(isGas?/gas/:/luce|elettric|energia/).test((b.d||'').toLowerCase())-(isGas?/gas/:/luce|elettric|energia/).test((a.d||'').toLowerCase()))[0];if(fee){fee.g=it.g;fee.bl=1;fee.bk=bk+'|fee';if(fee.m.slice(0,4)!==it.m.slice(0,4))saveYear(fee.m.slice(0,4))}
   saveYear(it.m.slice(0,4));return `${isGas?'Gas':'Luce'} di ${MESI[+it.m.slice(5,7)-1]}: da ${eur(old)} a ${eur(it.a)}`}
-function ingest(ps){const bm=[];ps=ps.filter(p=>{if(!p.bl)return true;const r=bolApply(p);if(r!=null){if(r)bm.push(r);return false}p.merch='Bolletta '+p.bl;p.g=p.scad;p.m=p.scad.slice(0,7);return true});if(bm.length)setTimeout(()=>toast('Bollette aggiornate: '+bm.join(' · ')),700);if(!ps.length){render();return}const auto=cfg.autoAbbina;let autoN=0,dupN=0;
-  for(const p of ps){const sm=auto&&subMatch(p.m,p.merch,p.a);if(sm){subConfirm(sm,p);autoN++;continue}const gs=guess(p.merch);p.c=items().some(i=>i.rp&&i.p&&i.m===p.m&&Math.abs(i.a-p.a)<.01)?'rate':gs?.c||'';p.k=gs?.k||'';p.dup=isDup(p);if(p.dup)dupN++;
+function ingest(ps){const bm=[];ps=ps.filter(p=>{if(!p.bl)return true;const r=bolApply(p);if(r!=null){if(r)bm.push(r);return false}p.merch='Bolletta '+p.bl;p.g=p.scad;p.m=p.scad.slice(0,7);p.c='utenze';return true});if(bm.length)setTimeout(()=>toast('Bollette aggiornate: '+bm.join(' · ')),700);if(!ps.length){render();return}const auto=cfg.autoAbbina;let autoN=0,dupN=0;
+  for(const p of ps){const sm=auto&&subMatch(p.m,p.merch,p.a);if(sm){subConfirm(sm,p);autoN++;continue}const gs=guess(p.merch);p.c=p.bl?'utenze':items().some(i=>i.rp&&i.p&&i.m===p.m&&Math.abs(i.a-p.a)<.01)?'rate':gs?.c||'';p.k=gs?.k||'';p.dup=isDup(p);if(p.dup)dupN++;
     if(auto&&gs&&!p.dup){const mp=matchPrev(p.m,p.c,p.a,p.merch);if(mp)removeItem(mp.id);putItem({id:uid(),m:p.m,c:p.c,a:p.a,d:mp?mp.d:p.merch,g:p.g,an:1});autoN++}/* an: registrato in automatico da notifica */else queue.push(p)}
   saveQueue();toast(ps.length+' pagamenti letti'+(autoN?', '+autoN+' registrati in automatico':'')+(dupN?', '+dupN+' possibili doppioni':''))}
 /* mail lette dallo script del foglio (bonifici Mooney): righe DATA / PRESSO / IMPORTO */
@@ -595,7 +599,7 @@ function rowsToPs(rows){let ps=[];for(const row of rows){const ts=String(row[0]|
     const inc=/accredit|ricarica|ricevuto|rimborso/i.test(txt),got=parseText(txt,g);if(inc)got.forEach(x=>x.inc=1);if(!got.length&&txt.trim())got.push({id:uid(),g,m:g.slice(0,7),a:0,merch:txt.replace(/\s+/g,' ').trim().slice(0,60),raw:txt.replace(/\s+/g,' ').slice(0,300),np:1});ps=ps.concat(got)}return ps}
 /* rilegge le notifiche già arrivate da una data: quelle che non risultano registrate tornano da confermare */
 function rereadNotif(from){const ps=rowsToPs(notifRows).filter(p=>p.g>=from);let n=0;
-  for(const p of ps){if(isDup(p)||trash.some(t=>t.tipo==='notifica'&&t.g===p.g&&Math.abs(t.a-p.a)<.005&&t.merch===p.merch))continue;const gs=guess(p.merch);p.c=items().some(i=>i.rp&&i.p&&i.m===p.m&&Math.abs(i.a-p.a)<.01)?'rate':gs?.c||'';p.k=gs?.k||'';p.dup=false;queue.push(p);n++}
+  for(const p of ps){if(isDup(p)||trash.some(t=>t.tipo==='notifica'&&t.g===p.g&&Math.abs(t.a-p.a)<.005&&t.merch===p.merch))continue;const gs=guess(p.merch);p.c=p.bl?'utenze':items().some(i=>i.rp&&i.p&&i.m===p.m&&Math.abs(i.a-p.a)<.01)?'rate':gs?.c||'';p.k=gs?.k||'';p.dup=false;queue.push(p);n++}
   saveQueue();return{n,tot:ps.length}}
 let syncMsg='',syncing=false;
 async function syncSheet(manual){if(syncing||!cfg)return;syncing=true;const set=t=>{syncMsg=t;const el=$('syncmsg');if(el)el.textContent=t};
@@ -646,10 +650,10 @@ function renderCestino(){const mov=trash.filter(t=>t.tipo!=='notifica'),not=tras
 function qCard(q){return `<div class="q${!q.c||q.dup?' dub':''}" data-q="${esc(q.id)}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(q.merch||'Esercente non letto')}</b><span class="num ${q.inc?'pos':'neg'}">${q.a?(q.inc?'+':'−')+eur(q.a):'importo da scrivere'}</span></div>
  <div class="note">${q.np||q.inc?'<i>'+esc(q.raw||'')+'</i><br>':''}${q.inc?'<b>Entrata</b> · ':''}${esc(q.g.split('-').reverse().join('/'))}${q.k?' · proposta da regola «'+esc(q.k.trim())+'»':' · esercente nuovo: scegli tu'}${q.dup?' · <span class="flag">possibile doppione</span>':''}${(()=>{const mp=q.c&&(q.c==='abbonamenti'&&subMatch(q.m,q.merch,q.a)||matchPrev(q.m,q.c,q.a,q.merch));return mp?'<br>Confermando sostituisce la previsione «'+esc(mp.d)+'» da '+eur(mp.a):''})()}</div>
  <div class="form" style="margin-top:8px"><div><label>Categoria</label><select>${'<option value="">Scegli…</option>'+catOpts(q.c,!q.inc)}</select></div><div><label>Importo €</label><input data-qa inputmode="decimal" placeholder="0,00" value="${q.a?String(q.a).replace('.',','):''}"></div>
- <label class="chk"><input type="checkbox" data-r${q.k?'':' checked'}> Ricorda per questo esercente</label>
+ ${q.bl?(()=>{const cs=bolCands(q);return `<div style="grid-column:1/-1"><label>Previsione da aggiornare con questa bolletta</label><select data-bp>${cs.map(i=>`<option value="${esc(i.id)}">${esc((i.d||CN[i.c])+' · '+mLab(i.m)+' · '+eur(i.a))}</option>`).join('')}<option value="">Nessuna: registrala come spesa nuova</option></select></div>`})():`<label class="chk"><input type="checkbox" data-r${q.k?'':' checked'}> Ricorda per questo esercente</label>`}
  <div class="acts"><button type="button" class="sm" data-a="no">Scarta</button><button type="button" class="sm" data-a="split">Dividi…</button><button type="button" class="sm" data-a="rate">È la prima rata…</button><button type="button" class="sm pri" data-a="ok">Conferma</button></div></div></div>`}
 function prevCands(m,c){return BUD.has(c)||c==='contanti'?[]:items().filter(i=>i.p&&i.m===m&&i.c===c)}
-function matchPrev(m,c,a,text){const cand=prevCands(m,c);if(!cand.length)return null;const t=String(text||'').toLowerCase();
+function matchPrev(m,c,a,text){const cand=prevCands(m,c).filter(i=>Math.abs(a-BOLFEE)<.005||Math.abs(i.a-BOLFEE)>.005);/* lo 0,50 € delle bollette si sostituisce solo con un importo di 0,50 */if(!cand.length)return null;const t=String(text||'').toLowerCase();
   const byText=cand.find(i=>(i.d||'').toLowerCase().split(/[^a-zà-ù0-9]+/).some(w=>w.length>=3&&!['abbonamento','previsione','stima','luce','conto','versamento','comune'].includes(w)&&t.includes(w)));
   if(byText)return byText;const byAmt=cand.find(i=>Math.abs(i.a-a)<.01);if(byAmt)return byAmt;return cand.length===1?cand[0]:null}
 /* Dividi un pagamento arrivato dalle notifiche (Mirko 9/12): più categorie, una parte come anticipo da restituire, una parte pagata in contanti.
@@ -678,7 +682,9 @@ function qSplit(id){const q=queue.find(x=>x.id===id);if(!q)return;const el=docum
     queue.splice(i,1);saveQueue();toast('Pagamento diviso in '+made.length+' parti',()=>{made.forEach(it=>removeItem(it.id));queue.splice(i,0,q);saveQueue();render()});render()}}
 function confirmQ(id,bulk){const i=queue.findIndex(x=>x.id===id);if(i<0)return;const q=queue[i],el=document.querySelector(`.q[data-q="${CSS.escape(id)}"]`);
   if(el){q.c=el.querySelector('select').value||q.c;const v=num(el.querySelector('[data-qa]').value);if(v>0)q.a=Math.round(v*100)/100}if(!q.c){if(!bulk)toast('Scegli prima la categoria');return}if(!(q.a>0)){if(!bulk)toast('Scrivi prima l\'importo');return}
-  if(el?.querySelector('[data-r]').checked&&q.merch){const key=q.merch.toLowerCase().replace(/\d.*$/,'').trim().split(' ').slice(0,2).join(' ');
+  if(q.bl){const sel=el?.querySelector('[data-bp]'),it=sel&&sel.value?items().find(x=>x.id===sel.value):null;if(it){q.scad=q.scad||q.g;const r=bolOn(it,q);queue.splice(i,1);toast('Bolletta '+r);return}
+    putItem({id:uid(),m:q.m,c:q.c,a:q.a,d:q.merch,g:q.g});queue.splice(i,1);return}/* bolletta senza previsione scelta: spesa nuova, senza toccare altre previsioni (prima poteva cancellare lo 0,50) */
+  if(el?.querySelector('[data-r]')?.checked&&q.merch){const key=q.merch.toLowerCase().replace(/\d.*$/,'').trim().split(' ').slice(0,2).join(' ');
     if(key.length>2){cfg.regole=rules().filter(r=>r[0]!==key);cfg.regole.unshift([key,q.c]);saveCfg()}}
   if(SUBC.has(q.c)){const sm=subMatch(q.m,q.merch,q.a)||items().find(x=>x.m===q.m&&x.c===q.c&&(x.p||x.af)&&!x.an&&Math.abs(x.a-q.a)<.01);if(sm){subConfirm(sm,q);queue.splice(i,1);return}}
   const mp=matchPrev(q.m,q.c,q.a,q.merch);if(mp)removeItem(mp.id);
