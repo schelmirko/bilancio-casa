@@ -290,10 +290,10 @@ const extOpts=(c,s)=>'<option value="">— non indicato —</option>'+Object.ent
 const extLast=(c,d)=>{d=(d||'').trim().toLowerCase();if(!d||!TIPI[c])return'';const its=items().filter(i=>i.c===c&&i.st&&(i.d||'').trim().toLowerCase()===d).sort((a,b)=>(b.g||b.m).localeCompare(a.g||a.m));return its[0]?.st||''};
 const ic=c=>ICO[c]?`<span class="ico q-${ICO[c][1]}" aria-hidden="true">${ICO[c][0]}</span>`:'';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let PRIV=localStorage.getItem('cp-priv')==='1';
-const eur=v=>(v<0?'−':'')+Math.abs(v).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+let PMODE=+(localStorage.getItem('cp-priv')||0)||0,PRIV=PMODE>=1,PRIV2=PMODE===2;/* 0 tutto visibile, 1 🙊 saldi nascosti, 2 🙈 tutte le cifre nascoste */
+const eur=v=>PRIV2?'••• €':(v<0?'−':'')+Math.abs(v).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
 const eurS=v=>PRIV?'••• €':eur(v),eurS0=v=>PRIV?'••• €':eur0(v);/* saldi: nascosti in modalità riservata */
-const eur0=v=>(v<0?'−':'')+Math.abs(Math.round(v)).toLocaleString('it-IT')+' €';
+const eur0=v=>PRIV2?'••• €':(v<0?'−':'')+Math.abs(Math.round(v)).toLocaleString('it-IT')+' €';
 const now=new Date(),CUR=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
 const TODAY=CUR+'-'+String(now.getDate()).padStart(2,'0');
 const addM=(m,n)=>{let[y,mo]=m.split('-').map(Number);mo+=n;y+=Math.floor((mo-1)/12);mo=((mo-1)%12+12)%12+1;return y+'-'+String(mo).padStart(2,'0')};
@@ -423,7 +423,7 @@ function drawChart(R){chartR=R;const s=$('svg'),W=s.clientWidth,H=s.clientHeight
   const pl=W<520?8:58,pr=12,pt=14,pb=28,vals=R.map(r=>r.fin),mn=Math.min(0,...vals),mx=Math.max(...vals,1);
   const x=i=>pl+(W-pl-pr)*i/(R.length-1||1),y=v=>pt+(H-pt-pb)*(1-(v-mn)/(mx-mn||1));
   let g='';const step=mx-mn>6000?2000:1000;
-  for(let v=Math.ceil(mn/step)*step;v<=mx;v+=step)g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" ${v===0?'stroke-width="2"':''}/>`+(W<520?'':`<text x="${pl-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--mut)">${(v/1000).toLocaleString('it-IT')}k</text>`);
+  for(let v=Math.ceil(mn/step)*step;v<=mx;v+=step)g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" ${v===0?'stroke-width="2"':''}/>`+(W<520?'':`<text x="${pl-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--mut)">${PRIV2?'•••':(v/1000).toLocaleString('it-IT')+'k'}</text>`);
   R.forEach((r,i)=>{if(r.m.endsWith('-01'))g+=`<line x1="${x(i)}" x2="${x(i)}" y1="${pt}" y2="${H-pb}" stroke="var(--line)"/><text x="${x(i)+3}" y="${H-9}" font-size="12" fill="var(--mut)">${r.m.slice(0,4)}</text>`});
   const ci=R.findIndex(r=>r.m===CUR);
   const pts=R.map((r,i)=>x(i)+','+y(r.fin));
@@ -1018,8 +1018,8 @@ function show(v){view=VIEWS.includes(v)?v:'home';setTimeout(uiSave,0);
   render();scrollTo({top:0});const on=document.querySelector('#tabs a.on');on&&on.scrollIntoView({inline:'nearest',block:'nearest'})}
 function route(){const h=location.hash.slice(1);if(BUD.has(h)&&cfg){show('home');if(!$('dlg').open)quickAdd(h);return}show(h)}
 /* modalità riservata: nasconde tutte le cifre (pulsante occhio in alto) */
-function setPriv(on){PRIV=on;localStorage.setItem('cp-priv',on?'1':'0');const b=$('privb');b.textContent=on?'🙈':'👁';b.setAttribute('aria-pressed',on);b.title=on?'Mostra le cifre':'Nascondi le cifre';if(cfg)render()}
-$('privb').onclick=()=>setPriv(!PRIV);setPriv(PRIV);
+function setPriv(md){md=+md||0;PMODE=md;PRIV=md>=1;PRIV2=md===2;localStorage.setItem('cp-priv',String(md));const b=$('privb');b.textContent=['👁','🙊','🙈'][md];b.setAttribute('aria-pressed',md>0);b.title=['Nascondi i saldi','Nascondi tutte le cifre','Mostra le cifre'][md];if(cfg)render()}
+$('privb').onclick=()=>setPriv((PMODE+1)%3);setPriv(PMODE);/* un solo pulsante: 👁 → 🙊 → 🙈 → 👁 */
 /* scorrimento col dito: destra/sinistra cambia scheda (nell'ordine della barra in alto) */
 (()=>{let x0=null,y0=0,t0=0;
   const skip=el=>el.closest('input,textarea,select,dialog,nav.tabs,.scroll,table,.meter');
