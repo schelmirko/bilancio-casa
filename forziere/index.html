@@ -622,13 +622,16 @@ function parseText(txt,defG){
     if(!am)continue;const a=num(am[1]||am[2]);
     let g=defG||TODAY;const dm=one.match(/\b(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?\b/);
     if(dm&&+dm[2]<=12&&+dm[1]<=31){let y=dm[3]?(dm[3].length===2?'20'+dm[3]:dm[3]):String(now.getFullYear());g=y+'-'+dm[2].padStart(2,'0')+'-'+dm[1].padStart(2,'0')}
-    const mm=one.match(/(?:presso|da|at|c\/o|esercente:?|su)\s+([A-Za-z0-9][^,;€\n]{1,40}?)(?=\s+(?:il|del|in data|per|di|con|alle|ore|carta|\d{1,2}[\/.-])\b|[,;.]|$)/i);
+    const mm=one.match(/(?:presso|da|at|c\/o|esercente:?|su)\s+([A-Za-z0-9][^,;€\n]{1,40}?)(?=\s+(?:il|del|in data|per|di|con|alle|ore|carta|autorizzat\w*|approvat\w*|effettuat\w*|è|\d{1,2}[\/.-])(?:\s|$)|[,;.]|$)/i);
     let merch=(mm?mm[1]:one.replace(am[0],'')).replace(/\s+/g,' ').trim().slice(0,50);
     out.push({id:uid(),g,m:g.slice(0,7),a,merch,raw:one.slice(0,200)})}
   return out}
+/* stesso pagamento arrivato da due fonti (es. notifica Curve + notifica o mail Nexi): stesso importo, data entro un giorno. Solo segnalato, decide Mirko */
+function softDup(p){const d0=new Date(p.g+'T12:00'),near=g=>g&&Math.abs(new Date(g+'T12:00')-d0)<=864e5+1;return queue.some(q=>q!==p&&!q.np&&Math.abs(q.a-p.a)<.005&&near(q.g))||items().some(i=>!i.p&&Math.abs(i.a-p.a)<.005&&near(i.g))}
+const cleanMerch=s=>String(s||'').replace(/^\s*(?:CRV|CURVE)\s*\*\s*/i,'').trim();
 function isDup(p){return items().some(i=>!i.p&&i.m===p.m&&Math.abs(i.a-p.a)<.005&&((i.d||'').toLowerCase()===p.merch.toLowerCase()||i.af))||queue.some(q=>q.g===p.g&&Math.abs(q.a-p.a)<.005&&q.merch===p.merch)}
 function ingest(ps){const auto=cfg.autoAbbina;let autoN=0,dupN=0;
-  for(const p of ps){const gs=guess(p.merch);p.c=items().some(i=>i.rp&&i.p&&i.m===p.m&&Math.abs(i.a-p.a)<.01)?'rate':gs?.c||'';p.k=gs?.k||'';p.dup=isDup(p);if(p.dup)dupN++;
+  for(const p of ps){const gs=guess(p.merch);p.c=items().some(i=>i.rp&&i.p&&i.m===p.m&&Math.abs(i.a-p.a)<.01)?'rate':gs?.c||'';p.k=gs?.k||'';p.merch=cleanMerch(p.merch);p.dup=isDup(p)||(p.a>0&&softDup(p));if(p.dup)dupN++;
     if(auto&&gs&&!p.dup){const mp=matchPrev(p.m,p.c,p.a,p.merch);if(mp)removeItem(mp.id);putItem({id:uid(),m:p.m,c:p.c,a:p.a,d:mp?mp.d:p.merch,g:p.g,an:1});autoN++}/* an: registrato in automatico da notifica */else queue.push(p)}
   saveQueue();toast(ps.length+' pagamenti letti'+(autoN?', '+autoN+' registrati in automatico':'')+(dupN?', '+dupN+' possibili doppioni':''))}
 /* mail Nexi "Operazione autorizzata" lette dallo script del foglio: righe DATA / PRESSO / IMPORTO */
