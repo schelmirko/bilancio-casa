@@ -999,7 +999,10 @@ function showEmpty(){if($('ef'))return;$('status').innerHTML=`<div class="card" 
 
 
 function go(v){if(location.hash!=='#'+v)setHash(v);show(v)}
-function setHash(v){try{history.replaceState(null,'','#'+v)}catch{}}
+/* Indietro (Mirko 13/12): ripercorre al massimo le ultime 3 schede della stessa app, poi esce */
+let NAVS=[],NAVN=0,NAVGO=null;
+function setHash(v){try{if(view&&view!==v&&VIEWS.includes(v)){NAVS.push(view);if(NAVS.length>3)NAVS.shift();if(NAVN<3){history.pushState({nav:1},'','#'+v);NAVN++}else history.replaceState({nav:1},'','#'+v)}else history.replaceState(null,'','#'+v)}catch{}}
+window.addEventListener('popstate',()=>{if(NAVGO){const u=NAVGO;NAVGO=null;NAVN=0;NAVS=[];location.replace(u);return}if(NAVN<=0)return;NAVN--;const v=NAVS.pop()||'home';try{history.replaceState(NAVN?{nav:1}:null,'','#'+v)}catch{}if(v==='mese')mFilt='';show(v)});
 const VIEWS=['home','mese','registro','anni','analisi','notifiche','cestino','impostazioni'];
 function show(v){view=VIEWS.includes(v)?v:'home';setTimeout(uiSave,0);
   document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));
@@ -1096,7 +1099,7 @@ function uiRestore(){const s=uiGet();if(!s||s.app!=='scrigno')return false;if(s.
   if(VIEWS.includes(h)){if(location.hash!=='#'+h)history.replaceState(null,'','#'+h);show(h)}else route();setTimeout(()=>scrollTo(0,s.y||0),80);return true}
 let uiT=0;addEventListener('scroll',()=>{clearTimeout(uiT);uiT=setTimeout(uiSave,400)},{passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')uiSave()});addEventListener('pagehide',uiSave);
-function uiSwitch(app,a){uiLeave=true;try{const j=JSON.stringify({app,h:'home',t:Date.now()});sessionStorage.setItem(UIK,j);localStorage.setItem(UIK,j)}catch(e){}if(a){location.replace(a.href);return false}}/* replace: Indietro non riporta all'altra app (Mirko 13/12) */
+function uiSwitch(app,a){uiLeave=true;try{const j=JSON.stringify({app,h:'home',t:Date.now()});sessionStorage.setItem(UIK,j);localStorage.setItem(UIK,j)}catch(e){}if(a){if(NAVN>0){NAVGO=a.href;history.go(-NAVN)}else location.replace(a.href);return false}}/* prima toglie le schede messe nella cronologia, così Indietro non torna all'altra app *//* replace: Indietro non riporta all'altra app (Mirko 13/12) */
 function boot(){if(!cfg){showEmpty();return}if(!loaded){loaded=true;$('status').innerHTML='';uiRestore()||route();setTimeout(()=>notifScad(false),1500)}else if(!$('dlg').open)render()}
 let refreshing=false,fresh=false,autoDone=false,hiddenAt=0;
 /* finché i dati non sono aggiornati dal foglio blocco i tocchi: così non si salva mai sopra dati vecchi (es. un movimento aggiunto da un altro telefono) */
