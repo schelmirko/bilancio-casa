@@ -269,7 +269,7 @@ const CATS=[
  ['stipendio','Stipendio',1],['bonus','Bonus',1],
  ['affitto','Versamento conto casa',0],['assicurazioni','Assicurazioni',0],['bollo','Bollo',0],['macchina','Macchina',0],
  ['telefonia','Telefonia',0],['tv','Televisione',0],['informatica','Informatica',0],['benzina','Benzina',0],['telepass','Telepass',0],['park','Park',0],['telecamere','Telecamere',0],
- ['wow','WoW',0],['abbonamenti','Abbonamenti',0],['spesa','Spesa',0],['salute','Salute',0],['benessere','Benessere',0],['medicinali','First Aid',0],['ferie','Ferie',0],['extra','Extra',0],['varie','Varie',0],['imprevisti','Spese indesiderate',0],
+ ['wow','WoW',0],['abbonamenti','Abbonamenti',0],['spesa','Spesa',0],['salute','Salute',0],['benessere','Parrucchiere',0],['medicinali','First Aid',0],['ferie','Ferie',0],['extra','Extra',0],['varie','Varie',0],['imprevisti','Spese indesiderate',0],
  ['amazon','Acquisti Amazon',0],['rate','Pagamento a rate',0],['altro','Altro',0],['etc','Etc',0],['prelievo','Contanti',0],['anticipo','Anticipi per altri',0]];
 const CN=Object.fromEntries(CATS.map(c=>[c[0],c[1]])),INC=new Set(CATS.filter(c=>c[2]).map(c=>c[0])),OUT=CATS.filter(c=>!c[2]).map(c=>c[0]);
 const BUD=new Set(['varie','medicinali','imprevisti']);const BUDX={varie:'amazon'};/* acquisti Amazon: categoria propria ma scalano il budget Varie *//* categorie a budget: il reale sostituisce la previsione del mese */
@@ -515,7 +515,7 @@ function rbSplit(it,rb,chi){rb=Math.round((+rb||0)*100)/100;if(!(rb>0)||rb>=it.a
 /* parrucchiere fuori da First Aid (Mirko 13/12): ha la sua voce Benessere con la previsione. Le spese First Aid di tipo parrucchiere passano a Benessere e completano la previsione del mese */
 function migrPar1(){const ys=new Set();for(const it of items().filter(i=>i.c==='medicinali'&&i.st==='parrucchiere')){delete it.st;it.c='benessere';ys.add(it.m.slice(0,4));
     if(!it.p){const pv=items().find(i=>i.p&&i.c==='benessere'&&i.m===it.m);if(pv){it.d=pv.d||it.d;const y=pv.m.slice(0,4);years[y]=years[y].filter(i=>i.id!==pv.id);ys.add(y)}}}
-  cfg.par1=1;saveCfg();ys.forEach(y=>saveYear(y));if(ys.size)toast('Parrucchiere spostato in Benessere')}
+  cfg.par1=1;saveCfg();ys.forEach(y=>saveYear(y));if(ys.size)toast('Spese del parrucchiere spostate nella loro voce')}
 function delItem(it){removeItem(it.id);trash=[{...it,del:TODAY},...trash].slice(0,100);saveTrash();toast('Eliminato: '+(it.d||CN[it.c])+' (lo trovi nel Cestino)',()=>{putItem(it);trash=trash.filter(x=>x.id!==it.id);saveTrash()});render()}
 function editDialog(it,confirmMode){
   $('dform').innerHTML=`<h2 tabindex="-1" autofocus>${confirmMode?'Conferma con l\'importo reale':'Modifica movimento'}</h2><div class="form">
