@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Metamorphous&family=Marcellus&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500&text=0123456789&display=swap" rel="stylesheet">
 <style>
 /* VOICE: strumento di lavoro sobrio, cifre in primo piano, nessun fronzolo.
    IDEA: una carta topografica del conto: il saldo è il profilo del terreno nel tempo.
@@ -185,6 +186,27 @@ a{color:#ffd100}
 @media(max-width:520px){.crest{width:44px;height:44px;margin-right:8px}}
 html,body{overflow-x:hidden;max-width:100%}body{touch-action:pan-y pinch-zoom}.scroll,nav.tabs,table,.tabs{touch-action:auto}/* niente spostamento laterale della pagina: lo scorrimento orizzontale serve solo a cambiare scheda (Mirko 13/12) */
 .wrap,.card{min-width:0;overflow-wrap:anywhere}
+/* v3 dettagli (13/12): cifre leggibili, titoli scheda, controlli e rifiniture */
+body,input,select,textarea,button{font-family:Cinzel,Marcellus,Georgia,serif}
+h1,h2,h3,.big,nav.tabs a,th,.foot,a[data-allm]{font-family:Cinzel,Metamorphous,Georgia,serif}
+.num,td,.big,.kpi b{font-variant-numeric:lining-nums tabular-nums}
+a[data-allm]{text-decoration:none;color:#ffe9a8!important;font-family:Metamorphous,Georgia,serif;letter-spacing:.02em;text-shadow:0 2px 0 #000}
+a[data-allm]:active{color:#ffd100!important}
+a{text-decoration-color:rgb(255 209 0/.45);text-underline-offset:3px}
+input[type=checkbox],input[type=radio]{accent-color:#c99a2e}
+select{appearance:none;-webkit-appearance:none;padding-right:34px;background:#05070d url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23e8c25a' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center}
+input::placeholder,textarea::placeholder{color:#6f6450}
+label{color:#bfb08a;letter-spacing:.01em}
+.note,.sub{color:#a99f88}
+details>summary{cursor:pointer;list-style:none}details>summary::-webkit-details-marker{display:none}
+details>summary::before{content:"▸";display:inline-block;width:1.1em;color:#e8c25a;transition:transform .15s}
+details[open]>summary::before{transform:rotate(90deg)}
+hr{border:0;height:1px;background:linear-gradient(90deg,transparent,#c99a2e,transparent);margin:14px 0}
+.card{border-color:#9a7630}
+.card::before,.card::after{width:13px;height:13px;top:-7px;background:radial-gradient(circle at 35% 30%,#fff6c8,#e0b445 35%,#8a6418 70%,#3a2808);box-shadow:0 0 0 1px #000,0 0 6px rgb(255 200 80/.35)}
+.ico{border-radius:6px}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-track{background:#07080c}::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#c99a2e,#6a4c14);border-radius:4px}
+::selection{background:rgb(255 209 0/.35);color:#fff}
 </style>
 </head>
 <body>
