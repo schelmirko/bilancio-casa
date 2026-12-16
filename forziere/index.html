@@ -247,6 +247,7 @@ label{color:#bfb08a;letter-spacing:.01em}
 details>summary{cursor:pointer;list-style:none}details>summary::-webkit-details-marker{display:none}
 details>summary::before{content:"▸";display:inline-block;width:1.1em;color:#9fdcff;transition:transform .15s}
 details[open]>summary::before{transform:rotate(90deg)}
+details>summary[style*="list-style:none"]::before{content:none}/* righe a griglia (Cronologia, Analisi): niente freccia, sballava l'impaginazione */
 hr{border:0;height:1px;background:linear-gradient(90deg,transparent,#6fb8ec,transparent);margin:14px 0}
 .ico{border-radius:6px}
 ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-track{background:#07080c}::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#9fdcff,#2a6fb0);border-radius:4px}
@@ -333,7 +334,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let PMODE=+(localStorage.getItem('cp-priv')||0)||0,PRIV=PMODE>=1,PRIV2=PMODE===2;/* 0 tutto visibile, 1 🙊 saldi nascosti, 2 🙈 tutte le cifre nascoste */
 const eur=v=>PRIV2?'••• €':(v<0?'−':'')+Math.abs(v).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
 const eurS=v=>PRIV?'••• €':eur(v),eurS0=v=>PRIV?'••• €':eur0(v);/* saldi: nascosti in modalità riservata */
-const eur0=v=>PRIV2?'••• €':(v<0?'−':'')+Math.abs(Math.round(v)).toLocaleString('it-IT')+' €';
+const eur0=v=>eur(v);/* Mirko 16/12: sempre con i decimali, nessun arrotondamento all'euro */
 const now=new Date(),CUR=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
 const TODAY=CUR+'-'+String(now.getDate()).padStart(2,'0');
 const addM=(m,n)=>{let[y,mo]=m.split('-').map(Number);mo+=n;y+=Math.floor((mo-1)/12);mo=((mo-1)%12+12)%12+1;return y+'-'+String(mo).padStart(2,'0')};
